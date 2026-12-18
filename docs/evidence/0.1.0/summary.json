@@ -1,0 +1,7 @@
+{
+  "version": "0.1.0",
+  "red": { "unit": { "pass": 1, "fail": 3, "exit": 1 }, "e2e": { "pass": 1, "fail": 5, "exit": 1 }, "against": "stub extension" },
+  "green": { "unit": { "pass": 4, "fail": 0, "exit": 0 }, "e2e": { "pass": 7, "fail": 0, "exit": 0 }, "verify_exit": 0 },
+  "e2e_environment": "Chromium with the unpacked extension, against a local HTTPS stand-in for github.com that copies its page security rules, sign-in cookie and private raw redirect",
+  "not_verified": ["real github.com pages", "Git LFS files", "Chrome Web Store review"]
+}

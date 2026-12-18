@@ -1,0 +1,16 @@
+$ npx playwright test   (stub extension, 2026-12-18T23:49:27Z)
+  ✘  1 tests/e2e/repoplay.spec.mjs:41:1 › plays an audio file from a private repository on its file page (5.3s)
+  ✓  2 tests/e2e/repoplay.spec.mjs:52:1 › says why when the file cannot be loaded (not signed in) (320ms)
+  ✘  3 tests/e2e/repoplay.spec.mjs:58:1 › adds a play button beside media links, and plays audio and video inline (5.3s)
+  ✘  4 tests/e2e/repoplay.spec.mjs:78:1 › explains a missing file instead of failing silently (30.1s)
+  ✘  5 tests/e2e/repoplay.spec.mjs:85:1 › works after GitHub swaps the page without reloading it (5.4s)
+  ✘  6 tests/e2e/repoplay.spec.mjs:97:1 › talks to GitHub only (30.1s)
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: element(s) not found
+    Error: expect(locator).toHaveCount(expected) failed
+    Error: locator.click: Target page, context or browser has been closed
+    Error: Timeout 5000ms exceeded while waiting on the predicate
+    Error: locator.click: Target page, context or browser has been closed
+  5 failed
+  1 passed (1.3m)
+exit: 1

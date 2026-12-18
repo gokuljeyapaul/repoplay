@@ -1,0 +1,13 @@
+/* RepoPlay: the player box and the ▶ buttons on github.com. */
+.repoplay { margin: 8px 0; }
+.repoplay-inline { margin: 6px 0 10px; max-width: 720px; }
+.repoplay-frame { display: block; width: 100%; border: 0; border-radius: 6px; }
+.repoplay-audio { height: 72px; }
+.repoplay-video { height: 400px; }
+.repoplay-play {
+  margin-left: 6px; padding: 0 7px; border: 1px solid currentColor; border-radius: 6px;
+  background: transparent; color: inherit; font: inherit; font-size: 12px; line-height: 1.5;
+  cursor: pointer; opacity: 0.8; vertical-align: baseline;
+}
+.repoplay-play:hover, .repoplay-play:focus-visible { opacity: 1; }
+.repoplay-play[aria-expanded="true"] { opacity: 1; }

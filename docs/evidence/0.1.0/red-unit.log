@@ -1,0 +1,11 @@
+$ npm test   (stub extension, 2026-12-18T23:49:23Z)
+not ok 1 - a file page for audio gives its raw address, kind and type
+  name: 'AssertionError'
+  expected:
+  actual: ~
+not ok 2 - video, upper-case extensions, raw links and relative links
+not ok 3 - branch names with slashes and encoded names keep their path
+ok 4 - ignores anything that is not a media file in a GitHub repository
+# pass 1
+# fail 3
+exit: 1

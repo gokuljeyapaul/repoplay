@@ -1,0 +1,13 @@
+
+Running 7 tests using 1 worker
+
+  ✓  1 tests/e2e/repoplay.spec.mjs:41:1 › plays an audio file from a private repository on its file page (549ms)
+  ✓  2 tests/e2e/repoplay.spec.mjs:52:1 › says why when the file cannot be loaded (not signed in) (244ms)
+  ✓  3 tests/e2e/repoplay.spec.mjs:58:1 › adds a play button beside media links, and plays audio and video inline (485ms)
+  ✓  4 tests/e2e/repoplay.spec.mjs:78:1 › explains a missing file instead of failing silently (354ms)
+  ✓  5 tests/e2e/repoplay.spec.mjs:85:1 › works after GitHub swaps the page without reloading it (403ms)
+  ✓  6 tests/e2e/repoplay.spec.mjs:97:1 › talks to GitHub only (942ms)
+  ✓  7 tests/e2e/repoplay.spec.mjs:107:1 › control: GitHub's page rules block a plain player, which is why RepoPlay uses its own frame (244ms)
+
+  7 passed (3.6s)
+exit 0
