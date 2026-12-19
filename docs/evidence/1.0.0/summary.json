@@ -8,7 +8,7 @@
  },
  "green": {
   "unit": "16 of 16",
-  "browser": "25 of 25",
+  "browser": "26 of 26",
   "verify_exit": 0
  },
  "live_github_com": {
@@ -28,6 +28,7 @@
  "verified_on_ci": "GitHub's colour variables: the player background equals --bgColor-muted rgb(246, 248, 250)",
  "found_by_owner_and_fixed": [
   "in a folder list, players opened inside the file-name cell; GitHub's rows have a fixed height, so the player spilled over the rows below and covered their Play buttons, and its own Close button. Audio now plays in place of the button (pause, stop, time); video opens in a row of its own below; one thing plays at a time. The live check now covers the folder list.",
-  "the sample videos had no sound track and the sample audio lasted about 1 second, so in Chrome nothing could be heard; the live check only checked that playback time moved. Samples are now an 8-second melody (videos carry it as their soundtrack), and the live check measures the sound coming out of each playing element (silence measures 0; the old video measured 0, the new samples about 0.46-0.49)"
+  "the sample videos had no sound track and the sample audio lasted about 1 second, so in Chrome nothing could be heard; the live check only checked that playback time moved. Samples are now an 8-second melody (videos carry it as their soundtrack), and the live check measures the sound coming out of each playing element (silence measures 0; the old video measured 0, the new samples about 0.46-0.49)",
+  "the sample videos' picture was animated bars, which looked like an audio visualiser rather than a video, and after re-encoding their picture track stopped at 4 s while the sound ran on. They are now an 8-second video (moving colours, a title, a running clock) with the melody as soundtrack, picture and sound both 8 s; the live check now also requires each video's picture to change between 5 s and 6.5 s (the old 3gp measured 0, the new videos about 32)"
  ]
 }

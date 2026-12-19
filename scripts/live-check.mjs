@@ -97,6 +97,25 @@ const PEAK = (m) => new Promise((resolve) => {
     tick();
   });
 });
+// Whether a video's picture changes: the average pixel difference (0-255) between its frames
+// at 5 s and 6.5 s. A frozen or still picture gives about 0.
+const MOTION = async (v) => {
+  const grab = (t) => new Promise((resolve) => {
+    v.addEventListener('seeked', () => {
+      const c = document.createElement('canvas');
+      c.width = 160; c.height = 90;
+      const g = c.getContext('2d');
+      g.drawImage(v, 0, 0, 160, 90);
+      resolve(g.getImageData(0, 0, 160, 90).data);
+    }, { once: true });
+    v.currentTime = t;
+  });
+  v.pause();
+  const a = await grab(5), b = await grab(6.5);
+  let sum = 0;
+  for (let i = 0; i < a.length; i += 4) sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+  return Math.round((sum / (a.length / 4) / 3) * 10) / 10;
+};
 const minis = () => page.frameLocator('iframe.repoplay-mini');
 async function miniReady(nth) {
   const f = minis().nth(nth);
@@ -169,7 +188,9 @@ for (const [i, [name, kind]] of samples.entries()) {
       }
       const peak = await video.evaluate(PEAK);
       if (!(peak > 0.02)) throw new Error(`it plays, but no sound comes out (peak ${peak})`);
-      return `${await f.locator('#meta').textContent()}, sound peak ${peak}`;
+      const motion = await video.evaluate(MOTION);
+      if (!(motion > 3)) throw new Error(`the picture does not move (difference ${motion} between 5 s and 6.5 s)`);
+      return `${await f.locator('#meta').textContent()}, sound peak ${peak}, picture moving (${motion})`;
     } finally {
       await btn.click(); // close it again
     }

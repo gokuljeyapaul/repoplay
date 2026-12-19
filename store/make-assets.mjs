@@ -64,7 +64,7 @@ await page.goto('https://github.com/me/private/tree/main/media');
 const rowPlay = (file) => page.locator(`tr[data-file="${file}"] .react-directory-row-name-cell-large-screen .repoplay-play`);
 await rowPlay('showcase.webm').click();
 await ready(0);
-await players().nth(0).locator('video').evaluate((v) => { v.currentTime = 2.2; });
+await players().nth(0).locator('video').evaluate((v) => { v.currentTime = 3.5; });
 await rowPlay('interview.mp3').click();
 const mini = page.frameLocator('iframe.repoplay-mini').nth(0);
 await mini.locator('#pill[data-state="ready"]').waitFor();
@@ -84,7 +84,7 @@ const cardOnly = 'data:image/png;base64,' + (await page.locator('iframe.repoplay
 // Dark: a video file page, part way through.
 await page.goto('https://github.com/me/private/blob/main/video/showcase.webm?theme=dark');
 await ready(0);
-await players().nth(0).locator('video').evaluate((v) => { v.currentTime = 1.6; });
+await players().nth(0).locator('video').evaluate((v) => { v.currentTime = 3.5; });
 const shotDark = await capture('#repos-sticky-header', 'iframe.repoplay-video');
 await close();
 

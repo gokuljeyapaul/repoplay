@@ -1,13 +1,13 @@
 # Try RepoPlay
 
-With RepoPlay installed, each link below gets a **Play** button, and each file's own page shows a player above it. Every file has sound you can hear: an 8-second melody (the chime is 3 seconds), and the videos play it as their soundtrack.
+With RepoPlay installed, each link below gets a **Play** button, and each file's own page shows a player above it. Every file has sound you can hear: an 8-second melody (the chime is 3 seconds). The videos show moving colours, a title and a running clock, with the melody as their soundtrack.
 
 | File | What it is |
 |---|---|
 | [melody.mp3](melody.mp3) | MP3 audio, an 8-second melody |
 | [melody.m4a](melody.m4a) | AAC audio in an M4A file, the same melody |
 | [tone.wav](tone.wav) | WAV audio, a 3-second chime |
-| [showcase.webm](showcase.webm) | WebM video (VP9, Opus sound) |
+| [showcase.webm](showcase.webm) | WebM video (VP9, Opus sound): moving colours, a title and a running clock |
 | [showcase.mp4](showcase.mp4) | MP4 video (H.264, AAC sound) |
 | [showcase.mkv](showcase.mkv) | Matroska video (VP9, Opus sound) |
 | [showcase.3gp](showcase.3gp) | 3GP video (H.264, AAC sound) |
