@@ -123,6 +123,10 @@ await check('file page: a player above an audio file, visible on screen', async 
     const d = (n) => { const r = n.getBoundingClientRect(); const c = getComputedStyle(n); return `${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}.${String(n.className).slice(0, 60)} [${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}×${Math.round(r.height)} ${c.position} z${c.zIndex} pe:${c.pointerEvents}]`; };
     const chain = []; for (let n = e; n && chain.length < 6; n = n.parentElement) chain.push(d(n));
     const fr = document.querySelector('.repoplay-frame').getBoundingClientRect();
+    const kids = (sel) => { const c = document.querySelector(sel); return c ? [...c.children].map((n) => { const r = n.getBoundingClientRect(); const cs = getComputedStyle(n); return `${n.tagName.toLowerCase()}.${String(n.className).slice(0, 40)}{${Math.round(r.y)} h${Math.round(r.height)} m${cs.marginTop}/${cs.marginBottom} p${cs.paddingTop} ${cs.display}}`; }).join(' | ') : 'none'; };
+    chain.push('CONTAINER: ' + kids('.blobContainer, [class*=blobContainer]'));
+    chain.push('CONTENT: ' + kids('[class*=blobContentWrapper]'));
+    chain.push('HEADERBOX: ' + kids('#repos-sticky-header > div'));
     return `${chain.join(' < ')}; player at ${Math.round(fr.x)},${Math.round(fr.y)} ${Math.round(fr.width)}×${Math.round(fr.height)}; click at ${Math.round(x)},${Math.round(y)}; scrollY ${Math.round(scrollY)}`;
   }, [x, y]);
   if (top) throw new Error(`the Play button is covered by ${top}`);
