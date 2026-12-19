@@ -1,0 +1,70 @@
+{
+  "repo": "gokuljeyapaul/repoplay",
+  "ref": "main",
+  "at": "2026-12-19T03:08:40.860Z",
+  "ci": false,
+  "results": [
+    {
+      "name": "samples page: a Play button beside each media link",
+      "ok": true,
+      "note": "8 buttons"
+    },
+    {
+      "name": "plays speech.mp3 inline",
+      "ok": true,
+      "note": "MP3 · 6 KB"
+    },
+    {
+      "name": "plays speech.m4a inline",
+      "ok": true,
+      "note": "M4A · 8 KB"
+    },
+    {
+      "name": "plays tone.wav inline",
+      "ok": true,
+      "note": "WAV · 16 KB"
+    },
+    {
+      "name": "plays showcase.webm inline",
+      "ok": true,
+      "note": "WEBM · 166 KB"
+    },
+    {
+      "name": "plays showcase.mp4 inline",
+      "ok": true,
+      "note": "MP4 · 82 KB"
+    },
+    {
+      "name": "plays showcase.mkv inline",
+      "ok": true,
+      "note": "MKV · 167 KB"
+    },
+    {
+      "name": "plays showcase.3gp inline",
+      "ok": true,
+      "note": "3GP · 82 KB"
+    },
+    {
+      "name": "plays a direct raw.githubusercontent.com link",
+      "ok": true
+    },
+    {
+      "name": "samples page screenshot with players open",
+      "ok": true
+    },
+    {
+      "name": "file page: a player above an audio file",
+      "ok": true
+    },
+    {
+      "name": "theme: the player takes GitHub's own colours",
+      "ok": true,
+      "note": "not checked: GitHub's stylesheet did not load on this machine"
+    },
+    {
+      "name": "file page: a file with no extension is recognised from its first bytes",
+      "ok": true,
+      "note": "MP3 · 6 KB"
+    }
+  ]
+}

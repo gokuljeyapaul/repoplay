@@ -1,0 +1,130 @@
+// Live check: RepoPlay in a real Chromium on real github.com, against the sample files in
+// docs/samples of this repository (public, so no sign-in is needed).
+// Writes live-output/live-check.json and screenshots; exits 1 if any check fails.
+//   node scripts/live-check.mjs [--repo owner/name] [--ref main]
+import { chromium } from '@playwright/test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const REPO = arg('--repo', 'gokuljeyapaul/repoplay');
+const REF = arg('--ref', 'main');
+const BASE = `https://github.com/${REPO}/blob/${REF}/docs/samples`;
+const OUT = 'live-output';
+const EXT = new URL('../extension/', import.meta.url).pathname;
+const inCI = !!process.env.CI;
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+
+// Behind an HTTPS-inspecting proxy (some development machines), route Chromium through it.
+const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'repoplay-live-')), {
+  channel: 'chromium',
+  viewport: { width: 1280, height: 900 },
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required',
+    ...(proxy ? [`--proxy-server=${proxy}`, '--ignore-certificate-errors'] : [])],
+});
+const page = ctx.pages()[0] ?? (await ctx.newPage());
+const results = [];
+async function check(name, fn) {
+  try {
+    const note = await fn();
+    results.push({ name, ok: true, ...(note ? { note } : {}) });
+    console.log(`PASS ${name}${note ? ` (${note})` : ''}`);
+  } catch (e) {
+    results.push({ name, ok: false, error: e.message.split('\n')[0] });
+    console.log(`FAIL ${name}: ${e.message.split('\n')[0]}`);
+  }
+}
+const frames = () => page.frameLocator('iframe.repoplay-frame');
+async function ready(nth) {
+  const f = frames().nth(nth);
+  const card = f.locator('#card');
+  await card.waitFor({ timeout: 20000 });
+  for (let i = 0; i < 200; i++) {
+    const state = await card.getAttribute('data-state');
+    if (state === 'ready') return f;
+    if (state === 'error') throw new Error(await f.locator('#status').textContent());
+    await page.waitForTimeout(100);
+  }
+  throw new Error('player did not become ready');
+}
+const open = async (url) => {
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.locator('#repos-sticky-header').waitFor({ timeout: 30000 });
+};
+
+await check('samples page: a Play button beside each media link', async () => {
+  await open(`${BASE}/README.md`);
+  const buttons = page.locator('.repoplay-play');
+  await buttons.nth(7).waitFor({ timeout: 20000 });
+  const n = await buttons.count();
+  if (n !== 8) throw new Error(`expected 8 Play buttons, found ${n}`);
+  return `${n} buttons`;
+});
+
+const samples = [
+  ['speech.mp3', 'audio'], ['speech.m4a', 'audio'], ['tone.wav', 'audio'], ['showcase.webm', 'video'],
+  ['showcase.mp4', 'video'], ['showcase.mkv', 'video'], ['showcase.3gp', 'video'],
+];
+for (const [i, [name, kind]] of samples.entries()) {
+  await check(`plays ${name} inline`, async () => {
+    const btn = page.locator('.repoplay-play').nth(i);
+    if (!(await btn.getAttribute('aria-label')).endsWith(name)) throw new Error(`button ${i} is ${await btn.getAttribute('aria-label')}`);
+    await btn.click();
+    const f = await ready(0);
+    if (kind === 'video' && !(await f.locator('video').evaluate((v) => v.videoWidth))) throw new Error('no picture');
+    const meta = await f.locator('#meta').textContent();
+    await btn.click(); // close it again
+    return meta;
+  });
+}
+await check('plays a direct raw.githubusercontent.com link', async () => {
+  const btn = page.locator('.repoplay-play').nth(7);
+  await btn.click();
+  await ready(0);
+  await page.screenshot({ path: join(OUT, 'samples-raw-link.png') });
+  await btn.click();
+});
+await check('samples page screenshot with players open', async () => {
+  for (const i of [0, 4]) await page.locator('.repoplay-play').nth(i).click();
+  await ready(0); await ready(1);
+  await page.locator('.repoplay-play').nth(0).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(OUT, 'samples-players.png') });
+});
+
+await check('file page: a player above an audio file', async () => {
+  await open(`${BASE}/speech.mp3`);
+  const f = await ready(0);
+  await f.locator('#play').click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(OUT, 'file-page.png') });
+});
+
+await check('theme: the player takes GitHub\'s own colours', async () => {
+  const pageColour = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bgColor-muted').trim());
+  if (!pageColour) {
+    if (inCI) throw new Error('GitHub\'s --bgColor-muted is empty: its colour variables may have been renamed');
+    return 'not checked: GitHub\'s stylesheet did not load on this machine';
+  }
+  const resolve = (c) => page.evaluate((c) => { const d = document.createElement('div'); d.style.color = c; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; }, c);
+  const want = await resolve(pageColour);
+  const got = await frames().nth(0).locator('#card').evaluate((c) => getComputedStyle(c).backgroundColor);
+  if (got !== want) throw new Error(`player background ${got}, GitHub's muted background ${want}`);
+  return got;
+});
+
+await check('file page: a file with no extension is recognised from its first bytes', async () => {
+  await open(`${BASE}/recording`);
+  const f = await ready(0);
+  const meta = await f.locator('#meta').textContent();
+  if (!meta.startsWith('MP3')) throw new Error(`shown as ${meta}`);
+  return meta;
+});
+
+await ctx.close();
+const failed = results.filter((r) => !r.ok);
+writeFileSync(join(OUT, 'live-check.json'), JSON.stringify({ repo: REPO, ref: REF, at: new Date().toISOString(), ci: inCI, results }, null, 2) + '\n');
+console.log(`${results.length - failed.length} of ${results.length} live checks passed`);
+process.exit(failed.length ? 1 : 0);

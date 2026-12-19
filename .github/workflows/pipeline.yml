@@ -1,7 +1,8 @@
 name: pipeline
 # 1. tests         unit + browser tests (real Chromium with the extension loaded)
 # 2. demo          records a captioned demo video for a person to watch
-# 3. release       gate: checks 1 and 2, builds the Web Store zip and checks it against
+# 2b. live         RepoPlay on real github.com, against docs/samples of this repository
+# 3. release       gate: checks 1, 2 and 2b, builds the Web Store zip and checks it against
 #                  the store's package rules; on main, for a version not yet published,
 #                  drafts a GitHub release for a person to vet and publish
 # 4. store-images  for a version not yet published: logo, icon, promo tiles, screenshots,
@@ -51,9 +52,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: demo-video, path: demo-output/, if-no-files-found: error, retention-days: 30 }
 
+  live:
+    name: live check (github.com)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Real network: one retry, in case of a passing hiccup.
+      - run: npm run live || (sleep 20 && npm run live)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: live-check, path: live-output/, if-no-files-found: error, retention-days: 30 }
+
   release:
     name: release gate
-    needs: [tests, demo]
+    needs: [tests, demo, live]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -69,6 +86,8 @@ jobs:
         with: { name: test-results, path: gate/results }
       - uses: actions/download-artifact@v4
         with: { name: demo-video, path: gate/demo }
+      - uses: actions/download-artifact@v4
+        with: { name: live-check, path: gate/live }
       - name: Version and release state
         id: version
         env:
@@ -82,10 +101,10 @@ jobs:
           echo "unreleased=$([ "$state" = false ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
           echo "RepoPlay $v, release: $state"
       - run: npm run build
-      - name: Check tests, demo video and Web Store package rules
+      - name: Check tests, demo video, live check and Web Store package rules
         run: |
           set -o pipefail
-          node scripts/check-release.mjs --results gate/results --demo gate/demo --zip "dist/repoplay-${{ steps.version.outputs.version }}.zip" | tee gate.txt
+          node scripts/check-release.mjs --results gate/results --demo gate/demo --live gate/live --zip "dist/repoplay-${{ steps.version.outputs.version }}.zip" | tee gate.txt
       - uses: actions/upload-artifact@v4
         with: { name: extension-zip, path: dist/*.zip, if-no-files-found: error }
       - name: Draft the release
@@ -96,6 +115,7 @@ jobs:
           STATE: ${{ steps.version.outputs.state }}
         run: |
           cp gate/demo/repoplay-demo.webm gate/demo/demo-steps.md dist/
+          for f in file-page samples-players; do cp "gate/live/$f.png" "dist/live-github-$f.png"; done
           (cd dist && sha256sum "repoplay-$V.zip" > SHA256SUMS.txt)
           {
             echo "RepoPlay $V, built from $GITHUB_SHA. Draft: publish it after a person has checked it."
@@ -104,11 +124,11 @@ jobs:
             sed 's/^/- /' gate.txt
             echo
             echo '### Before you publish'
-            echo '1. Watch `repoplay-demo.webm` with `demo-steps.md` beside it.'
-            echo '2. Load the zip unpacked in Chrome and try a private file on github.com.'
+            echo '1. Watch `repoplay-demo.webm` with `demo-steps.md` beside it, and look at the `live-github-*.png` screenshots (real github.com).'
+            echo '2. Load the zip unpacked in Chrome and try a private file of your own on github.com.'
             echo '3. Publish this release, then upload the zip and the store images in the Chrome Web Store dashboard.'
           } > notes.md
-          files="dist/repoplay-$V.zip dist/SHA256SUMS.txt dist/repoplay-demo.webm dist/demo-steps.md"
+          files="dist/repoplay-$V.zip dist/SHA256SUMS.txt dist/repoplay-demo.webm dist/demo-steps.md dist/live-github-file-page.png dist/live-github-samples-players.png"
           if [ "$STATE" = none ]; then
             gh release create "v$V" --draft --title "RepoPlay $V" --target "$GITHUB_SHA" --notes-file notes.md $files
           else

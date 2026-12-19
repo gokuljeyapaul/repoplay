@@ -1,6 +1,6 @@
 {
   "name": "repoplay",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Browser extension: play audio and video files from your GitHub repositories, private ones included, right on the page.",
   "license": "Apache-2.0",
@@ -12,7 +12,8 @@
     "build": "node scripts/build.mjs",
     "store-assets": "node store/make-assets.mjs",
     "gate": "node scripts/check-release.mjs --results results --demo demo-output --zip dist/repoplay-$npm_package_version.zip --store dist/store",
-    "verify": "npm run check && npm test && npm run e2e && npm run build && npm run demo && npm run store-assets && npm run gate"
+    "verify": "npm run check && npm test && npm run e2e && npm run build && npm run demo && npm run store-assets && npm run gate",
+    "live": "node scripts/live-check.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

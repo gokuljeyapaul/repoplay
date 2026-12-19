@@ -9,12 +9,12 @@ import { startMock } from './mock-github.mjs';
 export const EXT = new URL('../../extension/', import.meta.url).pathname;
 
 export async function launch(port, options = {}) {
-  const mock = await startMock(port, join(tmpdir(), 'repoplay-cert'));
+  const mock = await startMock(port, join(tmpdir(), 'repoplay-cert-2'));
   const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'repoplay-')), {
     channel: 'chromium',
     args: [
       `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,
-      `--host-rules=MAP github.com 127.0.0.1:${port}, MAP raw.githubusercontent.com 127.0.0.1:${port}`,
+      `--host-rules=MAP github.com 127.0.0.1:${port}, MAP raw.githubusercontent.com 127.0.0.1:${port}, MAP media.githubusercontent.com 127.0.0.1:${port}`,
       '--ignore-certificate-errors', '--no-proxy-server', '--autoplay-policy=no-user-gesture-required',
     ],
     ...options,

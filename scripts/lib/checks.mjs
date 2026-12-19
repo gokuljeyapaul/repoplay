@@ -29,6 +29,19 @@ export function checkVideo(buf) {
   return [];
 }
 
+// The live check on real github.com: it must have run, and every check must have passed.
+// On CI, the theme check must really have compared colours (not been skipped).
+export function checkLive(json, { ci = false } = {}) {
+  if (json == null) return ['live check: no results file'];
+  let r;
+  try { r = JSON.parse(json); } catch { return ['live check: results are not valid JSON']; }
+  const list = Array.isArray(r.results) ? r.results : [];
+  if (list.length < 5) return [`live check: only ${list.length} checks ran`];
+  const p = list.filter((c) => !c.ok).map((c) => `live check failed: ${c.name}: ${c.error}`);
+  if (ci) for (const c of list) if (c.ok && /not checked/.test(c.note || '')) p.push(`live check skipped on CI: ${c.name}`);
+  return p;
+}
+
 export function pngInfo(buf) {
   if (!buf || buf.length < 26 || buf.toString('latin1', 1, 4) !== 'PNG') return null;
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), colorType: buf[25], alpha: buf[25] === 4 || buf[25] === 6 };

@@ -1,0 +1,120 @@
+
+> repoplay@0.1.0 test
+> node -e "require('fs').mkdirSync('results',{recursive:true})" && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=results/unit.xml "tests/unit/**/*.test.mjs"
+
+✔ results pass only with tests and no failures, errors or skips (1.119915ms)
+✔ the demo video must exist and be WebM (1.186431ms)
+✔ the real extension meets the store package rules (1.0432ms)
+✔ package rules catch what the store would reject (2.309491ms)
+✔ store images need the right sizes, and no transparency except the icon (0.565762ms)
+✔ a file page for audio gives its raw address, kind and type (1.969023ms)
+✔ video, upper-case extensions, raw links and relative links (0.223496ms)
+✔ branch names with slashes and encoded names keep their path (0.085578ms)
+✔ ignores anything that is not a media file in a GitHub repository (0.219406ms)
+✖ direct raw links keep their address, including a private file's token (0.134778ms)
+✖ Git LFS links on media.githubusercontent.com (0.070803ms)
+✖ Matroska, 3GP and audiobook files (0.113915ms)
+✖ files worth sniffing: no extension, or a generic binary one (0.901887ms)
+✖ recognises formats from their first bytes (0.576933ms)
+✔ does not mistake other files for media (0.319498ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 10
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 56.594516
+
+✖ failing tests:
+
+test at tests/unit/lib.test.mjs:42:1
+✖ direct raw links keep their address, including a private file's token (0.134778ms)
+  TypeError: Cannot read properties of null (reading 'rawUrl')
+      at TestContext.<anonymous> (file:///home/user/repoplay/tests/unit/lib.test.mjs:44:18)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+
+test at tests/unit/lib.test.mjs:51:1
+✖ Git LFS links on media.githubusercontent.com (0.070803ms)
+  TypeError: Cannot read properties of null (reading 'rawUrl')
+      at TestContext.<anonymous> (file:///home/user/repoplay/tests/unit/lib.test.mjs:53:18)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+
+test at tests/unit/lib.test.mjs:57:1
+✖ Matroska, 3GP and audiobook files (0.113915ms)
+  TypeError: Cannot read properties of null (reading 'mime')
+      at TestContext.<anonymous> (file:///home/user/repoplay/tests/unit/lib.test.mjs:58:68)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+
+test at tests/unit/lib.test.mjs:63:1
+✖ files worth sniffing: no extension, or a generic binary one (0.901887ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + null
+  - {
+  -   ext: '',
+  -   name: 'recording',
+  -   owner: 'me',
+  -   rawUrl: 'https://github.com/me/r/raw/main/takes/recording',
+  -   repo: 'r',
+  -   sniff: true
+  - }
+  
+      at TestContext.<anonymous> (file:///home/user/repoplay/tests/unit/lib.test.mjs:65:10)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: { owner: 'me', repo: 'r', name: 'recording', ext: '', rawUrl: 'https://github.com/me/r/raw/main/takes/recording', sniff: true },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/unit/lib.test.mjs:80:1
+✖ recognises formats from their first bytes (0.576933ms)
+  AssertionError [ERR_ASSERTION]: MP3
+  + actual - expected
+  
+  + null
+  - {
+  -   kind: 'audio',
+  -   label: 'MP3',
+  -   mime: 'audio/mpeg'
+  - }
+  
+      at TestContext.<anonymous> (file:///home/user/repoplay/tests/unit/lib.test.mjs:96:54)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: { kind: 'audio', mime: 'audio/mpeg', label: 'MP3' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+exit 1

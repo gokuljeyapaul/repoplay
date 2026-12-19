@@ -9,12 +9,15 @@ RepoPlay lives inside GitHub's pages, so it should look like part of GitHub, not
 - **One card.** A 1 px border, 6 px corners, the muted surface colour. Loading, playing and error states share the card, and its height stays the same between loading and ready, so nothing jumps.
 - **One accent.** The round play button and the progress bar use GitHub's primary button green; download progress uses its accent blue; errors use its danger red with a warning sign, never colour alone.
 - **The Play pill** beside links matches GitHub's small default button: 24 px tall, rounded, with a green play triangle; it reads "Close" while its player is open.
+- **Inline players** go below the rest of the line the link is on, never in the middle of a sentence; up to 640 px wide.
+- **Light or dark** comes from the page's real background; a transparent one is ignored and the system setting decides.
+- **A video file with only sound** shows no black screen, just the control bar.
 - **Video** keeps its shape, up to 480 px tall, and is never enlarged past twice its own size.
 - **Narrow widths** (under 420 px): the name gets the first line, the time moves beside the seek bar, speed and file type go; under 360 px mute and total time go too.
 
 ## Words
 
-Plain and short. "Couldn’t load this file: not found, or you don’t have access." Not "Error 404". Sizes as "6 KB", "7.7 MB"; loading as "41% · 7.7 MB". Clips under 10 seconds show tenths ("0:00.8").
+Plain and short. "Couldn’t load this file: not found, or you don’t have access." For a raw link: "not found, or the link has expired". Not "Error 404". Sizes as "6 KB", "7.7 MB"; loading as "41% · 7.7 MB". Clips under 10 seconds show tenths ("0:00.8").
 
 ## Checked by the browser tests (`tests/e2e/repoplay.spec.mjs`)
 

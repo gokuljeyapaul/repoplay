@@ -5,7 +5,10 @@
  *   which block players and frames from other hosts;
  * - files in the "private" repository need a sign-in cookie;
  * - /raw/ addresses redirect to raw.githubusercontent.com with a one-time token;
- * - raw files are served as text/plain with nosniff and access-control-allow-origin: *.
+ * - raw files are served as text/plain with nosniff and access-control-allow-origin: *, and
+ *   answer byte-range requests, like the real raw host;
+ * - files stored with Git LFS redirect to media.githubusercontent.com instead, which also allows
+ *   any origin (checked against the real host: it sends access-control-allow-origin: *).
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -22,12 +25,20 @@ const CSP = [
   "style-src 'unsafe-inline'",
   "img-src 'self' data:",
 ].join('; ');
-const FILES = { 'audio/hello.mp3': 'hello.mp3', 'audio/tone.wav': 'tone.wav', 'video/clip.webm': 'clip.webm', 'video/showcase.webm': 'showcase.webm' };
+const FILES = {
+  'audio/hello.mp3': 'hello.mp3', 'audio/tone.wav': 'tone.wav', 'video/clip.webm': 'clip.webm', 'video/showcase.webm': 'showcase.webm',
+  'video/clip.mkv': 'clip.mkv', 'audio/recording': 'hello.mp3', 'audio/lfs-take.mp3': 'hello.mp3', 'docs/data.bin': '../../package.json',
+};
+const LFS = new Set(['audio/lfs-take.mp3']); // served from media.githubusercontent.com
 const TOKEN = 'T0KEN';
 
 // Colour variables named like GitHub's own (RepoPlay reads these to match the theme).
 const THEMES = {
   light: '--bgColor-default:#ffffff;--bgColor-muted:#f6f8fa;--bgColor-neutral-muted:#eff2f5;--fgColor-default:#1f2328;--fgColor-muted:#59636e;--fgColor-accent:#0969da;--fgColor-danger:#d1242f;--borderColor-default:#d1d9e0;--button-primary-bgColor-rest:#1f883d;--button-primary-fgColor-rest:#ffffff;--focus-outlineColor:#0969da;',
+  // GitHub dark, as if its colour variables had other names: RepoPlay must still turn dark.
+  // No colours at all (as when GitHub's stylesheet fails to load): a plain white page.
+  unstyled: '',
+  'dark-novars': '--bgColor-default:#0d1117;--fgColor-default:#f0f6fc;',
   dark: '--bgColor-default:#0d1117;--bgColor-muted:#151b23;--bgColor-neutral-muted:#262c36;--fgColor-default:#f0f6fc;--fgColor-muted:#9198a1;--fgColor-accent:#4493f8;--fgColor-danger:#f85149;--borderColor-default:#3d444d;--button-primary-bgColor-rest:#238636;--button-primary-fgColor-rest:#ffffff;--focus-outlineColor:#1f6feb;',
 };
 const STYLE = `
@@ -60,7 +71,7 @@ function cert(dir) {
   const key = join(dir, 'key.pem'), crt = join(dir, 'cert.pem');
   if (!existsSync(crt)) {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-days', '2',
-      '-subj', '/CN=github.com', '-addext', 'subjectAltName=DNS:github.com,DNS:raw.githubusercontent.com'], { stdio: 'ignore' });
+      '-subj', '/CN=github.com', '-addext', 'subjectAltName=DNS:github.com,DNS:raw.githubusercontent.com,DNS:media.githubusercontent.com'], { stdio: 'ignore' });
   }
   return { key: readFileSync(key), cert: readFileSync(crt) };
 }
@@ -72,18 +83,35 @@ export function startMock(port, certDir) {
     const url = new URL(req.url, `https://${host}`);
     seen.push(`${host}${url.pathname}`);
     const signedIn = /(?:^|;\s*)user_session=ok/.test(req.headers.cookie || '');
-    if (host === 'raw.githubusercontent.com') {
-      const m = /^\/me\/private\/main\/(.+)$/.exec(url.pathname);
-      if (!m || !FILES[m[1]] || url.searchParams.get('token') !== TOKEN) { res.writeHead(404, { 'access-control-allow-origin': '*' }); return res.end('404: Not Found'); }
-      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' });
-      return res.end(readFileSync(join(FIX, FILES[m[1]])));
+    // The raw host (and, for Git LFS files, the media host): any origin may read, with a token.
+    const fileHost = host === 'raw.githubusercontent.com' ? /^\/me\/private\/main\/(.+)$/ : host === 'media.githubusercontent.com' ? /^\/media\/me\/private\/main\/(.+)$/ : null;
+    if (fileHost) {
+      const m = fileHost.exec(url.pathname);
+      const path = m && m[1];
+      const ok = path && FILES[path] && url.searchParams.get('token') === TOKEN && LFS.has(path) === (host === 'media.githubusercontent.com');
+      if (!ok) { res.writeHead(404, { 'access-control-allow-origin': '*' }); return res.end('404: Not Found'); }
+      const body = readFileSync(join(FIX, FILES[path]));
+      const headers = { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'accept-ranges': 'bytes' };
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      if (range) {
+        const start = Number(range[1]), end = Math.min(body.length - 1, range[2] ? Number(range[2]) : body.length - 1);
+        res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${body.length}`, 'content-length': end - start + 1 });
+        return res.end(body.subarray(start, end + 1));
+      }
+      res.writeHead(200, headers);
+      return res.end(body);
     }
     if (host !== 'github.com') { res.writeHead(404); return res.end(); }
     if (url.pathname === '/login') { res.writeHead(200, { 'set-cookie': 'user_session=ok; Path=/; Secure; HttpOnly; SameSite=Lax', 'content-type': 'text/html' }); return res.end('signed in'); }
     // Like GitHub, a private repository looks like it does not exist unless you are signed in.
     if (!signedIn) { res.writeHead(404, { 'content-type': 'text/html', 'content-security-policy': CSP }); return res.end(NOT_FOUND); }
     const raw = /^\/me\/private\/raw\/main\/(.+)$/.exec(url.pathname);
-    if (raw) { res.writeHead(302, { location: `https://raw.githubusercontent.com/me/private/main/${raw[1]}?token=${TOKEN}` }); return res.end(); }
+    if (raw) {
+      const to = LFS.has(raw[1]) ? `https://media.githubusercontent.com/media/me/private/main/${raw[1]}` : `https://raw.githubusercontent.com/me/private/main/${raw[1]}`;
+      res.writeHead(302, { location: `${to}?token=${TOKEN}` });
+      return res.end();
+    }
     const blob = /^\/me\/private\/blob\/main\/(.+)$/.exec(url.pathname);
     if (blob) {
       const body = blob[1] === 'README.md'
@@ -93,10 +121,15 @@ export function startMock(port, certDir) {
             <li><a id="l-webm" href="/me/private/blob/main/video/clip.webm">clip.webm</a></li>
             <li><a id="l-md" href="/me/private/blob/main/docs/notes.md">notes.md</a></li>
             <li><a id="l-gone" href="/me/private/blob/main/audio/missing.mp3">missing.mp3</a></li>
+            <li><a id="l-mkv" href="/me/private/blob/main/video/clip.mkv">clip.mkv</a></li>
+            <li><a id="l-lfs" href="/me/private/blob/main/audio/lfs-take.mp3">lfs-take.mp3</a> (Git LFS)</li>
+            <li><a id="l-rawhost" href="https://raw.githubusercontent.com/me/private/main/audio/tone.wav?token=${TOKEN}">raw link to tone.wav</a></li>
+            <li><a id="l-expired" href="https://raw.githubusercontent.com/me/private/main/audio/tone.wav?token=OLD">expired raw link</a></li>
+            <li><a id="l-rec" href="/me/private/blob/main/audio/recording">recording</a> (no extension)</li>
           </ul></article>`
         : `<p class="muted">View raw</p>`;
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP });
-      return res.end(page(blob[1].split('/').pop(), body, url.searchParams.get('theme') === 'dark' ? 'dark' : 'light'));
+      return res.end(page(blob[1].split('/').pop(), body, THEMES[url.searchParams.get('theme')] ? url.searchParams.get('theme') : 'light'));
     }
     res.writeHead(404, { 'content-type': 'text/html', 'content-security-policy': CSP }); res.end(NOT_FOUND);
   });

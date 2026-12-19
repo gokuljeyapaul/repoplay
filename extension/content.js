@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const { mediaInfo } = globalThis.RepoPlay;
+  const { mediaInfo, fileInfo, sniff } = globalThis.RepoPlay;
   const EXT_ORIGIN = new URL(chrome.runtime.getURL('')).origin;
   const MAX_BYTES = 200 * 1024 * 1024;
 
@@ -26,9 +26,14 @@
     const css = getComputedStyle(document.documentElement);
     const theme = {};
     for (const [k, v] of Object.entries(THEME_VARS)) { const val = css.getPropertyValue(v).trim(); if (val) theme[k] = val; }
-    // Light or dark: from the page's actual background.
-    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(getComputedStyle(document.body).backgroundColor);
-    if (m) theme.scheme = (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255 < 0.5 ? 'dark' : 'light';
+    // Light or dark: from the page's actual background, ignoring transparent ones. With none,
+    // the player follows the system setting.
+    for (const el of [document.body, document.documentElement]) {
+      const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(getComputedStyle(el).backgroundColor);
+      if (!m || (m[4] !== undefined && Number(m[4]) < 0.5)) continue;
+      theme.scheme = (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255 < 0.5 ? 'dark' : 'light';
+      break;
+    }
     return theme;
   }
 
@@ -68,7 +73,12 @@
       // Same-origin request to github.com with your session; GitHub redirects to its raw-file
       // host with a short-lived token for private files.
       const res = await fetch(info.rawUrl, { credentials: 'same-origin' });
-      if (!res.ok) throw new Error(res.status === 404 ? 'not found, or you don’t have access' : 'GitHub answered ' + res.status);
+      if (!res.ok) {
+        const viaLink = !info.rawUrl.startsWith('https://github.com/');
+        throw new Error(res.status === 404 ? (viaLink ? 'not found, or the link has expired' : 'not found, or you don’t have access')
+          : res.status === 429 ? 'GitHub is limiting downloads right now; try again in a minute'
+          : 'GitHub answered ' + res.status);
+      }
       const total = Number(res.headers.get('content-length') || 0);
       if (total > MAX_BYTES) throw new Error('it’s ' + Math.round(total / 1048576) + ' MB, over the 200 MB RepoPlay plays inline');
       // Read in pieces so the player can show progress.
@@ -87,9 +97,10 @@
       const bytes = new Uint8Array(loaded);
       let at = 0;
       for (const c of chunks) { bytes.set(c, at); at += c.byteLength; }
-      send({ state: 'ready', kind: info.kind, mime: info.mime, buffer: bytes.buffer }, [bytes.buffer]);
+      send({ state: 'ready', kind: info.kind, mime: info.mime, label: info.label, buffer: bytes.buffer }, [bytes.buffer]);
     } catch (e) {
-      send({ state: 'error', message: (e && e.message) || 'the network failed' });
+      // fetch() itself failing means the connection failed or was refused.
+      send({ state: 'error', message: e instanceof TypeError ? 'the download failed; check your connection' : (e && e.message) || 'the download failed' });
     }
   }
 
@@ -97,18 +108,57 @@
   let pageBox = null, pageKey = null;
   function syncPagePlayer() {
     const info = mediaInfo(location.href);
-    const key = info ? info.rawUrl : null;
-    if (key === pageKey && (!key || (pageBox && pageBox.isConnected))) return;
+    const file = info ? null : fileInfo(location.href);
+    const key = info ? info.rawUrl : file && file.sniff ? 'sniff:' + file.rawUrl : null;
+    if (key === pageKey && (!key || (pageBox && pageBox.isConnected) || sniffing === key)) return;
     if (pageBox) pageBox.remove();
-    pageBox = null; pageKey = null;
-    if (!info) return;
+    pageBox = null; pageKey = null; sniffing = null;
+    if (!key) return;
     // Only on a real file page: GitHub's "not found" page has no file header.
+    if (!document.getElementById('repos-sticky-header')) return;
+    pageKey = key;
+    if (info) return placePagePlayer(info);
+    // No media extension: look at the file's first bytes.
+    sniffing = key;
+    sniffFile(file).then((found) => {
+      if (sniffing !== key) return; // moved on meanwhile
+      sniffing = null;
+      if (found) placePagePlayer(Object.assign({}, file, found));
+    });
+  }
+  let sniffing = null;
+  function placePagePlayer(info) {
     const anchor = document.getElementById('repos-sticky-header');
     if (!anchor) return;
     pageBox = makePlayer(info);
     pageBox.classList.add('repoplay-page');
     anchor.after(pageBox);
-    pageKey = key;
+  }
+  // Fetches only the first 64 bytes (a range request), and recognises the format from them.
+  async function sniffFile(file) {
+    try {
+      const res = await fetch(file.rawUrl, { credentials: 'same-origin', headers: { Range: 'bytes=0-63' } });
+      if (!res.ok) return null;
+      const reader = res.body.getReader();
+      const { value } = await reader.read();
+      reader.cancel().catch(() => {});
+      return value ? sniff(value.subarray(0, 64)) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Puts an inline player below the rest of the line the button is on, so it never splits a
+  // sentence: after any text or inline elements that follow, before a nested list or block.
+  const BLOCK = /^(UL|OL|DL|DIV|P|TABLE|BLOCKQUOTE|PRE|H[1-6]|DETAILS|SECTION|ARTICLE|FIGURE|HR)$/;
+  function placeAfterLine(btn, box) {
+    let at = btn;
+    while (at.nextSibling) {
+      const n = at.nextSibling;
+      if (n.nodeType === 1 && (BLOCK.test(n.tagName) || n.classList.contains('repoplay') || n.tagName === 'BR')) break;
+      at = n;
+    }
+    at.after(box);
   }
 
   // The button's icon: a play triangle, and a cross shown while its player is open.
@@ -153,7 +203,7 @@
         }
         btn.repoplayBox = makePlayer(info);
         btn.repoplayBox.classList.add('repoplay-inline');
-        btn.after(btn.repoplayBox);
+        placeAfterLine(btn, btn.repoplayBox);
         btn.setAttribute('aria-expanded', 'true');
         btn.lastChild.textContent = 'Close';
       });

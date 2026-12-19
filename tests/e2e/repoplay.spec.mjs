@@ -39,8 +39,11 @@ test('says why when the file cannot be loaded (not signed in)', async ({ page })
 test('adds a play button beside media links, and plays audio and video inline', async ({ page }) => {
   await signIn(page);
   await page.goto('https://github.com/me/private/blob/main/README.md');
-  await expect(page.locator('.repoplay-play')).toHaveCount(4);
+  // mp3, wav, webm, missing, mkv, LFS, raw link, expired raw link; not notes.md, not the
+  // extensionless file (that one is recognised only on its own page).
+  await expect(page.locator('.repoplay-play')).toHaveCount(8);
   await expect(page.locator('#l-md + .repoplay-play')).toHaveCount(0);
+  await expect(page.locator('#l-rec + .repoplay-play')).toHaveCount(0);
 
   await page.locator('#l-wav + .repoplay-play').click();
   const wav = frame(page).locator('audio');
@@ -78,11 +81,11 @@ test('works after GitHub swaps the page without reloading it', async ({ page }) 
 test('talks to GitHub only', async ({ page, context }) => {
   await signIn(page);
   await page.goto('https://github.com/me/private/blob/main/README.md');
-  for (const id of ['#l-mp3', '#l-wav', '#l-webm']) await page.locator(`${id} + .repoplay-play`).click();
-  await expect(page.locator('iframe.repoplay-frame')).toHaveCount(3);
-  await page.waitForTimeout(500);
+  for (const id of ['#l-mp3', '#l-wav', '#l-webm', '#l-lfs']) await page.locator(`${id} + .repoplay-play`).click();
+  await expect(page.locator('iframe.repoplay-frame')).toHaveCount(4);
+  await playerReady(page, 3);
   const hosts = new Set(context.requests.filter((u) => u.protocol.startsWith('http')).map((u) => u.hostname));
-  expect([...hosts].sort()).toEqual(['github.com', 'raw.githubusercontent.com']);
+  expect([...hosts].sort()).toEqual(['github.com', 'media.githubusercontent.com', 'raw.githubusercontent.com']);
 });
 
 test('control: GitHub\'s page rules block a plain player, which is why RepoPlay uses its own frame', async ({ page }) => {
@@ -211,3 +214,72 @@ for (const theme of ['light', 'dark']) {
     for (const f of players) expect(await f.evaluate(AUDIT)).toEqual([]);
   });
 }
+
+// ---- More places and formats ----
+
+test('plays Git LFS files, which GitHub serves from another host', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  await page.locator('#l-lfs + .repoplay-play').click();
+  const f = await playerReady(page);
+  await expect(f.locator('#meta')).toHaveText('MP3 · 6 KB');
+  await page.goto('https://github.com/me/private/blob/main/audio/lfs-take.mp3');
+  await expect((await playerReady(page)).locator('#name')).toHaveText('lfs-take.mp3');
+});
+
+test('plays direct raw.githubusercontent.com links, and says when one has expired', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  await page.locator('#l-rawhost + .repoplay-play').click();
+  await expect((await playerReady(page)).locator('#name')).toHaveText('tone.wav');
+  await page.locator('#l-expired + .repoplay-play').click();
+  await expect(frame(page, 1).locator('[role=status]')).toContainText(/not found, or the link has expired/);
+});
+
+test('plays Matroska video', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  await page.locator('#l-mkv + .repoplay-play').click();
+  const f = await playerReady(page);
+  await expect.poll(() => f.locator('video').evaluate((v) => v.videoWidth)).toBe(64);
+  await expect(f.locator('#meta')).toHaveText(/^MKV · /);
+});
+
+test('recognises a media file with no extension from its first bytes, on its own page', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/audio/recording');
+  const f = await playerReady(page);
+  await expect(f.locator('#name')).toHaveText('recording');
+  await expect(f.locator('#meta')).toHaveText('MP3 · 6 KB');
+  // A non-media file under a generic name gets no player.
+  await page.goto('https://github.com/me/private/blob/main/docs/data.bin');
+  await page.waitForTimeout(800);
+  await expect(page.locator('iframe.repoplay-frame')).toHaveCount(0);
+});
+
+test('turns dark on a dark GitHub page even if GitHub renamed its colour variables', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/audio/hello.mp3?theme=dark-novars');
+  const f = await playerReady(page);
+  expect(await f.locator('#card').evaluate((c) => getComputedStyle(c).backgroundColor)).toBe('rgb(21, 27, 35)');
+  expect(await page.evaluate(AUDIT)).toEqual([]);
+  const player = page.frames().find((x) => x.url().startsWith('chrome-extension:'));
+  expect(await player.evaluate(AUDIT)).toEqual([]);
+});
+
+test('stays light on a page with no background colour (found on real GitHub without its stylesheet)', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/audio/hello.mp3?theme=unstyled');
+  const f = await playerReady(page);
+  expect(await f.locator('#card').evaluate((c) => getComputedStyle(c).backgroundColor)).toBe('rgb(246, 248, 250)');
+});
+
+test('an inline player goes below the rest of the line, not in the middle of it', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  await page.locator('#l-lfs + .repoplay-play').click();
+  const li = page.locator('li', { has: page.locator('#l-lfs') });
+  const order = await li.evaluate((li) => [...li.childNodes].map((n) => n.nodeType === 3 ? n.textContent.trim() : n.className || n.tagName).filter(Boolean));
+  expect(order.at(-1)).toBe('repoplay repoplay-inline');
+  expect(order.slice(-2)).toEqual(['(Git LFS)', 'repoplay repoplay-inline']);
+});

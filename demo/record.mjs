@@ -55,10 +55,10 @@ try {
   await pause(4000);
 
   await step('In a README, links to audio and video get a Play button.',
-    'Four Play buttons: hello.mp3, tone.wav, clip.webm, missing.mp3. None next to notes.md.', async () => {
+    'Eight Play buttons: hello.mp3, tone.wav, clip.webm, missing.mp3, clip.mkv, lfs-take.mp3, and the two raw links. None next to notes.md or recording.', async () => {
       await page.goto('https://github.com/me/private/blob/main/README.md');
-      await page.locator('.repoplay-play').nth(3).waitFor({ timeout: 15000 });
-      if ((await page.locator('.repoplay-play').count()) !== 4) throw new Error('expected 4 play buttons');
+      await page.locator('.repoplay-play').nth(7).waitFor({ timeout: 15000 });
+      if ((await page.locator('.repoplay-play').count()) !== 8) throw new Error('expected 8 play buttons');
     });
   await pause(3000);
 
@@ -90,6 +90,26 @@ try {
       if ((await page.locator('iframe.repoplay-frame').count()) !== 2) throw new Error('player did not close');
     });
   await pause(3000);
+
+  await step('Git LFS files and direct raw links play too.',
+    'Players open under lfs-take.mp3 and under "raw link to tone.wav"; both play.', async () => {
+      for (const id of ['#l-webm', '#l-gone']) { // close the earlier players first
+        const b = page.locator(`${id} + .repoplay-play`);
+        if ((await b.getAttribute('aria-expanded')) === 'true') await b.click();
+      }
+      await page.locator('#l-lfs + .repoplay-play').click();
+      await playUntilMoving(0);
+      await page.locator('#l-rawhost + .repoplay-play').click();
+      await playUntilMoving(1);
+    });
+  await pause(4000);
+
+  await step('A file with no extension: RepoPlay looks at its first bytes, and plays it if it is media.',
+    'The page of "recording" (no extension) shows a player labelled MP3, and it plays.', async () => {
+      await page.goto('https://github.com/me/private/blob/main/audio/recording');
+      await playUntilMoving(0);
+    });
+  await pause(3500);
 
   await step('In GitHub’s dark theme, the player turns dark too.',
     'A video file page in the dark theme: the player is dark too, and plays.', async () => {

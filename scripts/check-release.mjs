@@ -1,13 +1,14 @@
 // The release gate. Fails unless:
 //  - the unit and browser test results exist, have tests, and none failed or were skipped;
 //  - the demo video exists and is a real video;
+//  - (with --live DIR) every check on real github.com passed;
 //  - the extension zip meets the Chrome Web Store package rules;
 //  - (with --store DIR) the store images have the right sizes and formats.
-// Usage: node scripts/check-release.mjs --results DIR --demo DIR --zip FILE [--store DIR]
+// Usage: node scripts/check-release.mjs --results DIR --demo DIR --zip FILE [--live DIR] [--store DIR]
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { checkResults, checkVideo, checkPackage, checkStoreImages, junitSummary } from './lib/checks.mjs';
+import { checkResults, checkVideo, checkPackage, checkStoreImages, checkLive, junitSummary } from './lib/checks.mjs';
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
 const readMaybe = (p) => (existsSync(p) ? readFileSync(p) : undefined);
@@ -27,6 +28,11 @@ if (arg('--demo')) {
   problems.push(...checkVideo(v));
   if (!existsSync(join(arg('--demo'), 'demo-steps.md'))) problems.push('demo: demo-steps.md missing');
   if (v) report.push(`demo video: ${(v.length / 1e6).toFixed(1)} MB`);
+}
+if (arg('--live')) {
+  const json = readMaybe(join(arg('--live'), 'live-check.json'))?.toString('utf8');
+  problems.push(...checkLive(json, { ci: !!process.env.CI }));
+  if (json) { const r = JSON.parse(json).results || []; report.push(`live check on github.com: ${r.filter((c) => c.ok).length} of ${r.length} passed`); }
 }
 if (arg('--zip')) {
   const zip = arg('--zip');

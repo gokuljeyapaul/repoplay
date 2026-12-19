@@ -80,10 +80,12 @@
     media.preload = 'metadata';
     media.playsInline = true;
     media.setAttribute('aria-label', d.name);
-    meta.textContent = `${ext(d.name)} · ${fmtSize(d.buffer.byteLength)}`;
+    const label = typeof d.label === 'string' && /^[A-Z0-9]{2,5}$/.test(d.label) ? d.label : ext(d.name) || (isVideo ? 'VIDEO' : 'AUDIO');
+    meta.textContent = `${label} · ${fmtSize(d.buffer.byteLength)}`;
     media.addEventListener('loadedmetadata', () => {
-      // Never blow a small video up past twice its own size.
+      // Never blow a small video up past twice its own size; a video file with only sound shows no screen.
       if (isVideo && media.videoHeight) media.style.maxHeight = Math.min(480, media.videoHeight * 2) + 'px';
+      if (isVideo && !media.videoWidth) { screen.hidden = true; full.hidden = true; }
       setState('ready');
       showTime();
     });
@@ -94,7 +96,7 @@
       mute.setAttribute('aria-pressed', String(media.muted));
       mute.setAttribute('aria-label', media.muted ? 'Unmute' : 'Mute');
     });
-    media.addEventListener('error', () => setState('error', `Chrome can’t play this ${ext(d.name)} file (${d.mime}).`));
+    media.addEventListener('error', () => setState('error', `Chrome can’t play this ${label} file. Use GitHub’s Raw button to download it.`));
     media.src = url;
     if (isVideo) {
       screen.replaceChildren(media);

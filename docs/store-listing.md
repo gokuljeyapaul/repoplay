@@ -14,7 +14,8 @@ Listen to and watch media files in your GitHub repositories without downloading 
 • Links to media files in READMEs, file lists, issues and pull requests get a small Play button that plays them inline.
 • Looks like GitHub, in light or dark: play, seek, speed, mute and full screen, and it works from the keyboard.
 • Works with private repositories you can already see. It uses your existing GitHub sign-in, just like GitHub's Raw button.
-• Formats: mp3, wav, ogg, opus, m4a, aac, flac, mp4, webm and more, as far as Chrome can play them.
+• Direct raw.githubusercontent.com links and Git LFS files play too; files with no extension are recognised from their first bytes.
+• Formats: mp3, wav, ogg, opus, flac, m4a, aac, mp4, webm, mkv, 3gp, mov and more, as far as Chrome can play them.
 
 Private by design: no permissions, no server, no tracking. Files go straight from GitHub to your browser and are played from memory.
 
@@ -24,7 +25,7 @@ Open source: https://github.com/gokuljeyapaul/repoplay
 
 **Single purpose:** Play audio and video files hosted in GitHub repositories inline on github.com pages.
 
-**Permission justification:** RepoPlay requests no permissions. Its content script runs on https://github.com/* only, to find media files and play them.
+**Permission justification:** RepoPlay requests no permissions. Its content script runs on https://github.com/* only, to find media files and play them. It downloads those files from GitHub's own hosts (github.com, raw.githubusercontent.com, media.githubusercontent.com) with the user's existing session, as GitHub's Raw button does.
 
 **Remote code:** No. All code is in the package.
 

@@ -1,7 +1,7 @@
 /* RepoPlay on github.com: the player frame and the Play buttons.
    Colours use GitHub's own variables, with its light defaults as fallbacks. */
 .repoplay { margin: 12px 0 16px; }
-.repoplay-inline { display: block; margin: 8px 0 12px; max-width: 720px; }
+.repoplay-inline { display: block; margin: 8px 0 12px; width: 640px; max-width: 100%; }
 .repoplay-frame {
   display: block; width: 100%; border: 0; border-radius: 6px; color-scheme: normal;
   height: 66px;

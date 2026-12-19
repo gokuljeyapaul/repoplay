@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { checkResults, checkVideo, checkPackage, checkStoreImages, pngInfo } from '../../scripts/lib/checks.mjs';
+import { checkResults, checkVideo, checkPackage, checkStoreImages, checkLive, pngInfo } from '../../scripts/lib/checks.mjs';
 
 const ok = '<testsuites><testcase name="a"/><testcase name="b"/></testsuites>';
 
@@ -60,4 +60,17 @@ test('store images need the right sizes, and no transparency except the icon', (
   assert.match(checkStoreImages((f) => ({ ...good, 'screenshot-1-1280x800.png': png(1280, 720, 2) })[f]).join(), /needs 1280×800/);
   assert.match(checkStoreImages((f) => ({ ...good, 'logo.svg': undefined })[f]).join(), /logo.svg/);
   assert.deepEqual(pngInfo(png(3, 4, 2)), { width: 3, height: 4, colorType: 2, alpha: false });
+});
+
+test('the live check must have run fully and passed; on CI nothing may be skipped', () => {
+  const run = (results) => JSON.stringify({ results });
+  const ok = Array.from({ length: 6 }, (_, i) => ({ name: `c${i}`, ok: true }));
+  assert.deepEqual(checkLive(run(ok)), []);
+  assert.match(checkLive(null)[0], /no results/);
+  assert.match(checkLive('{oops')[0], /not valid JSON/);
+  assert.match(checkLive(run(ok.slice(0, 2)))[0], /only 2 checks ran/);
+  assert.match(checkLive(run([...ok, { name: 'theme', ok: false, error: 'renamed' }]))[0], /theme: renamed/);
+  const skipped = [...ok, { name: 'theme', ok: true, note: 'not checked: stylesheet did not load' }];
+  assert.deepEqual(checkLive(run(skipped)), [], 'allowed on a development machine');
+  assert.match(checkLive(run(skipped), { ci: true })[0], /skipped on CI: theme/);
 });

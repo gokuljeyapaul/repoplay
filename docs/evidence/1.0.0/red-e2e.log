@@ -1,0 +1,95 @@
+
+Running 18 tests using 1 worker
+
+  ✓   1 tests/e2e/repoplay.spec.mjs:22:1 › plays an audio file from a private repository on its file page (631ms)
+  ✓   2 tests/e2e/repoplay.spec.mjs:33:1 › says why when the file cannot be loaded (not signed in) (240ms)
+  ✓   3 tests/e2e/repoplay.spec.mjs:39:1 › adds a play button beside media links, and plays audio and video inline (543ms)
+  ✓   4 tests/e2e/repoplay.spec.mjs:62:1 › explains a missing file instead of failing silently (370ms)
+  ✓   5 tests/e2e/repoplay.spec.mjs:69:1 › works after GitHub swaps the page without reloading it (395ms)
+  ✓   6 tests/e2e/repoplay.spec.mjs:81:1 › talks to GitHub only (993ms)
+  ✓   7 tests/e2e/repoplay.spec.mjs:91:1 › control: GitHub's page rules block a plain player, which is why RepoPlay uses its own frame (290ms)
+  ✓   8 tests/e2e/repoplay.spec.mjs:109:1 › its own controls play, pause, change speed, mute and seek (1.1s)
+  ✓   9 tests/e2e/repoplay.spec.mjs:140:1 › works from the keyboard (845ms)
+  ✓  10 tests/e2e/repoplay.spec.mjs:156:1 › takes its colours from the GitHub theme, light or dark (1.2s)
+  ✓  11 tests/e2e/repoplay.spec.mjs:166:1 › each frame is sized to its player, and video keeps its shape (857ms)
+  ✓  12 tests/e2e/repoplay.spec.mjs:205:3 › meets contrast and target sizes (light) (984ms)
+  ✓  13 tests/e2e/repoplay.spec.mjs:205:3 › meets contrast and target sizes (dark) (813ms)
+  ✓  14 tests/e2e/repoplay.spec.mjs:220:1 › plays Git LFS files, which GitHub serves from another host (1.0s)
+  ✘  15 tests/e2e/repoplay.spec.mjs:230:1 › plays direct raw.githubusercontent.com links, and says when one has expired (5.6s)
+  ✓  16 tests/e2e/repoplay.spec.mjs:239:1 › plays Matroska video (867ms)
+  ✘  17 tests/e2e/repoplay.spec.mjs:248:1 › recognises a media file with no extension from its first bytes, on its own page (15.3s)
+  ✘  18 tests/e2e/repoplay.spec.mjs:260:1 › turns dark on a dark GitHub page even if GitHub renamed its colour variables (647ms)
+
+
+  1) tests/e2e/repoplay.spec.mjs:230:1 › plays direct raw.githubusercontent.com links, and says when one has expired 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('iframe.repoplay-frame').nth(1).contentFrame().locator('[role=status]')
+    Expected pattern: /not found, or the link has expired/
+    Received string:  "Couldn’t load this file: not found, or you don’t have access."
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" locator('iframe.repoplay-frame').nth(1).contentFrame().locator('[role=status]') with timeout 5000ms
+      - waiting for locator('iframe.repoplay-frame').nth(1).contentFrame().locator('[role=status]')
+        14 × locator resolved to <span id="status" role="status" class="status" aria-live="polite">Couldn’t load this file: not found, or you don’t …</span>
+           - unexpected value "Couldn’t load this file: not found, or you don’t have access."
+
+
+      234 |   await expect((await playerReady(page)).locator('#name')).toHaveText('tone.wav');
+      235 |   await page.locator('#l-expired + .repoplay-play').click();
+    > 236 |   await expect(frame(page, 1).locator('[role=status]')).toContainText(/not found, or the link has expired/);
+          |                                                         ^
+      237 | });
+      238 |
+      239 | test('plays Matroska video', async ({ page }) => {
+        at /home/user/repoplay/tests/e2e/repoplay.spec.mjs:236:57
+
+    Error Context: test-results/repoplay-plays-direct-raw--0b555-d-says-when-one-has-expired/error-context.md
+
+  2) tests/e2e/repoplay.spec.mjs:248:1 › recognises a media file with no extension from its first bytes, on its own page 
+
+    TimeoutError: locator.waitFor: Timeout 15000ms exceeded.
+    Call log:
+      - waiting for locator('iframe.repoplay-frame').first().contentFrame().locator('#play:not([disabled])') to be visible
+
+
+       at harness.mjs:50
+
+      48 | export async function playerReady(page, nth = 0) {
+      49 |   const player = page.frameLocator('iframe.repoplay-frame').nth(nth);
+    > 50 |   await player.locator('#play:not([disabled])').waitFor({ timeout: 15000 });
+         |                                                 ^
+      51 |   const frame = page.locator('iframe.repoplay-frame').nth(nth);
+      52 |   let last = -1;
+      53 |   for (let i = 0; i < 40; i++) {
+        at playerReady (/home/user/repoplay/tests/e2e/harness.mjs:50:49)
+        at /home/user/repoplay/tests/e2e/repoplay.spec.mjs:251:19
+
+    Error Context: test-results/repoplay-recognises-a-medi-d062b-first-bytes-on-its-own-page/error-context.md
+
+  3) tests/e2e/repoplay.spec.mjs:260:1 › turns dark on a dark GitHub page even if GitHub renamed its colour variables 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "rgb(21, 27, 35)"
+    Received: "rgb(246, 248, 250)"
+
+      262 |   await page.goto('https://github.com/me/private/blob/main/audio/hello.mp3?theme=dark-novars');
+      263 |   const f = await playerReady(page);
+    > 264 |   expect(await f.locator('#card').evaluate((c) => getComputedStyle(c).backgroundColor)).toBe('rgb(21, 27, 35)');
+          |                                                                                         ^
+      265 |   expect(await page.evaluate(AUDIT)).toEqual([]);
+      266 |   const player = page.frames().find((x) => x.url().startsWith('chrome-extension:'));
+      267 |   expect(await player.evaluate(AUDIT)).toEqual([]);
+        at /home/user/repoplay/tests/e2e/repoplay.spec.mjs:264:89
+
+    Error Context: test-results/repoplay-turns-dark-on-a-d-4a7ca-enamed-its-colour-variables/error-context.md
+
+  3 failed
+    tests/e2e/repoplay.spec.mjs:230:1 › plays direct raw.githubusercontent.com links, and says when one has expired 
+    tests/e2e/repoplay.spec.mjs:248:1 › recognises a media file with no extension from its first bytes, on its own page 
+    tests/e2e/repoplay.spec.mjs:260:1 › turns dark on a dark GitHub page even if GitHub renamed its colour variables 
+  15 passed (33.8s)
+exit 1
