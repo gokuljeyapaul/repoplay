@@ -30,7 +30,9 @@ async function playUntilMoving(nth) {
   const player = await playerReady(page, nth);
   const media = player.locator('audio, video');
   await media.evaluate((m) => { m.loop = true; });
-  await player.locator('#play').click();
+  // A video opened from a link starts by itself; elsewhere, press the player's play button.
+  await pause(300);
+  if (await media.evaluate((m) => m.paused)) await player.locator('#play').click();
   for (let i = 0; i < 50; i++) {
     if ((await media.evaluate((m) => m.currentTime)) > 0) return;
     await pause(100);

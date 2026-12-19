@@ -87,6 +87,11 @@ input[type=range]::-webkit-slider-thumb {
 #mute .i-muted, #mute[aria-pressed="true"] .i-vol { display: none; }
 #mute[aria-pressed="true"] .i-muted { display: block; }
 [data-state="error"] .tool { display: none; }
+/* Stop (players opened from a link only): red, like the inline control's; it closes the player,
+   so it stays even when the file can't be played. */
+.tool.stop { color: var(--rp-danger); margin-left: -4px; }
+.tool.stop:hover { color: var(--rp-danger); }
+[data-state="error"] .tool.stop:not([hidden]) { display: grid; }
 
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--rp-focus); outline-offset: 2px; }

@@ -161,9 +161,12 @@ test('works from the keyboard', async ({ page }) => {
   await expect(btn).toHaveAttribute('aria-expanded', 'true');
   await expect(btn).toHaveText('Close');
   const f = await playerReady(page);
+  await expect(f.locator('#play')).toHaveAttribute('aria-pressed', 'true'); // it started by itself
   await page.keyboard.press('Tab');
   await expect(f.locator('#play')).toBeFocused();
   expect(await f.locator('#play').evaluate((b) => getComputedStyle(b).outlineStyle)).toBe('solid');
+  await page.keyboard.press('k');
+  await expect(f.locator('#play')).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('k');
   await expect(f.locator('#play')).toHaveAttribute('aria-pressed', 'true');
 });
@@ -399,4 +402,36 @@ test('when the sound ends, the control turns back into the Play button; its stop
   await expect(page.locator('iframe.repoplay-mini')).toHaveCount(0, { timeout: 5000 });
   await expect(rowButton(page, 'tone.wav')).toBeVisible();
   await expect(rowButton(page, 'tone.wav')).toHaveText('Play');
+});
+
+test('a video from a link starts at once, has a red stop that closes it, and closes itself at the end', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  const btn = page.locator('#l-webm + .repoplay-play');
+  await btn.click();
+  const f = await playerReady(page);
+  const video = f.locator('video');
+  await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0); // no second click
+  const stop = f.locator('#stop');
+  await expect(stop).toBeVisible();
+  expect(await stop.evaluate((b) => getComputedStyle(b).color)).toBe('rgb(209, 36, 47)');
+  await stop.click();
+  await expect(page.locator('iframe.repoplay-frame')).toHaveCount(0);
+  await expect(btn).toHaveText('Play');
+  await expect(btn).toBeFocused();
+  // Played to the end: it closes by itself.
+  await btn.click();
+  const again = await playerReady(page);
+  await again.locator('video').evaluate((v) => { v.currentTime = v.duration - 0.3; });
+  await expect(page.locator('iframe.repoplay-frame')).toHaveCount(0, { timeout: 5000 });
+  await expect(btn).toHaveText('Play');
+});
+
+test('the player on a file\'s own page waits for play and has no stop', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/audio/hello.mp3');
+  const f = await playerReady(page);
+  await expect(f.locator('#stop')).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(await f.locator('audio').evaluate((a) => a.paused)).toBe(true);
 });

@@ -1,6 +1,6 @@
-  26 passed (24.4s)
+  28 passed (28.1s)
 unit tests: 16 of 16 passed
-browser tests: 26 of 26 passed
-demo video: 3.0 MB
+browser tests: 28 of 28 passed
+demo video: 3.6 MB
 release gate passed for 1.0.0
 exit 0

@@ -78,17 +78,17 @@
     return frame;
   }
 
-  function makePlayer(info) {
+  function makePlayer(info, onStop) {
     const box = document.createElement('div');
     box.className = 'repoplay';
-    box.append(makeFrame(info, 'player'));
+    box.append(makeFrame(info, 'player', onStop));
     return box;
   }
 
   async function load(info, frame, nonce) {
     const theme = pageTheme();
     const send = (msg, transfer) => frame.contentWindow &&
-      frame.contentWindow.postMessage(Object.assign({ type: 'repoplay', nonce, name: info.name, theme }, msg), EXT_ORIGIN, transfer || []);
+      frame.contentWindow.postMessage(Object.assign({ type: 'repoplay', nonce, name: info.name, theme, link: !!info.link }, msg), EXT_ORIGIN, transfer || []);
     send({ state: 'loading' });
     try {
       // Same-origin request to github.com with your session; GitHub redirects to its raw-file
@@ -231,8 +231,22 @@
   // Video: a player below the line the link is on. In a table (a folder list, or a table in a
   // README) it goes in a row of its own under the link's row, since rows there have a fixed height
   // and anything taller would spill over the rows below.
-  function placeVideo(btn, info) {
-    const box = makePlayer(info);
+  function closeVideo(btn, ended) {
+    const box = btn.repoplayBox;
+    if (!box) return;
+    const frame = box.querySelector('iframe');
+    const hadFocus = !!frame && document.activeElement === frame;
+    for (const [nonce, entry] of frames) if (entry.frame === frame) frames.delete(nonce);
+    box.remove();
+    btn.repoplayBox = null;
+    btn.setAttribute('aria-expanded', 'false');
+    btn.lastChild.textContent = 'Play';
+    // Stop pressed: focus goes back to Play. Played to the end: focus moves only if it was in the player.
+    if (!ended || hadFocus) btn.focus();
+  }
+
+  function placeVideo(btn, info, onStop) {
+    const box = makePlayer(info, onStop);
     box.classList.add('repoplay-inline');
     const tr = btn.closest('tr');
     if (tr && tr.parentElement) {
@@ -268,14 +282,9 @@
         e.preventDefault();
         e.stopPropagation();
         if (info.kind === 'audio') return openMini(btn, info);
-        if (btn.repoplayBox && btn.repoplayBox.isConnected) {
-          btn.repoplayBox.remove();
-          btn.repoplayBox = null;
-          btn.setAttribute('aria-expanded', 'false');
-          btn.lastChild.textContent = 'Play';
-          return;
-        }
-        btn.repoplayBox = placeVideo(btn, info);
+        if (btn.repoplayBox && btn.repoplayBox.isConnected) return closeVideo(btn, false);
+        // Opened from a link: it starts at once, has a stop button, and closes when the video ends.
+        btn.repoplayBox = placeVideo(btn, Object.assign({}, info, { link: true }), (ended) => closeVideo(btn, ended));
         btn.setAttribute('aria-expanded', 'true');
         btn.lastChild.textContent = 'Close';
       });

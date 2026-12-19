@@ -4,11 +4,12 @@
   "unit": "5 new tests failed on their assertions (placeholder functions), exit 1",
   "e2e": "3 new tests failed (expired-link message, sniffing, dark fallback), exit 1",
   "e2e_header": "file page player under GitHub's header bar: frame top 93 < bar bottom 127 + 8, exit 1 (red-header-overlap.log)",
-  "e2e_inline_controls": "4 new browser tests (folder list audio in place, folder list video row, one at a time, README audio in place) failed on their assertions, exit 1 (red-inline-controls.log)"
+  "e2e_inline_controls": "4 new browser tests (folder list audio in place, folder list video row, one at a time, README audio in place) failed on their assertions, exit 1 (red-inline-controls.log)",
+  "e2e_video_link": "video from a link did not start without a second click (currentTime 0), exit 1 (red-video-link.log)"
  },
  "green": {
   "unit": "16 of 16",
-  "browser": "26 of 26",
+  "browser": "28 of 28",
   "verify_exit": 0
  },
  "live_github_com": {

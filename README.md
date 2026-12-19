@@ -3,7 +3,7 @@
 A Chrome extension that plays audio and video files from your GitHub repositories, private ones included, right on the page. No download, no server, no sign-in of its own.
 
 - **On a file page** (`github.com/you/repo/blob/main/song.mp3`), a player appears above the file.
-- **Next to links** to media files in folders, READMEs, issues and pull requests, a small **Play** button. For audio, the button turns into pause, a red stop and the time, right where it was; it turns back into Play when the sound ends or you press stop. A video opens below its line, or in a row of its own below its file in a folder, so it never covers anything. One thing plays at a time. That includes direct `raw.githubusercontent.com` links and Git LFS files.
+- **Next to links** to media files in folders, READMEs, issues and pull requests, a small **Play** button. For audio, the button turns into pause, a red stop and the time, right where it was; it turns back into Play when the sound ends or you press stop. A video opens below its line, or in a row of its own below its file in a folder, so it never covers anything; it starts at once, has the same red stop, and closes when it ends. One thing plays at a time. That includes direct `raw.githubusercontent.com` links and Git LFS files.
 - **Files with no extension** (or a generic one like `.bin`) are recognised from their first bytes when you open them.
 - **It looks like GitHub**, light or dark: it takes its colours from your GitHub theme. Play and pause, seek, speed (1×, 1.5×, 2×, 0.75×), mute and full screen; keyboard too (Space or K, arrows, M).
 

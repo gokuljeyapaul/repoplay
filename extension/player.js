@@ -8,13 +8,13 @@
   const $ = (id) => document.getElementById(id);
   const card = $('card'), screen = $('screen'), play = $('play'), seek = $('seek'), fill = $('fill');
   const nameEl = $('name'), meta = $('meta'), time = $('time'), status = $('status');
-  const speed = $('speed'), mute = $('mute'), full = $('full');
+  const speed = $('speed'), mute = $('mute'), full = $('full'), stopBtn = $('stop');
   const now = document.createElement('span'), total = document.createElement('span');
   total.className = 'total';
   time.append(now, total);
   const SPEEDS = [1, 1.5, 2, 0.75];
   const THEME_KEYS = ['bg', 'surface', 'fg', 'muted', 'border', 'track', 'accent', 'on-accent', 'progress', 'danger', 'focus', 'hover'];
-  let media = null, url = null, name = '', seeking = false;
+  let media = null, url = null, name = '', seeking = false, fromLink = false;
 
   // Short clips show tenths, so a 0.8 s file reads 0:00.8 rather than 0:00.
   const fmtTime = (s, tenths) => {
@@ -93,6 +93,11 @@
     media.addEventListener('durationchange', showTime);
     for (const ev of ['play', 'pause', 'ended']) media.addEventListener(ev, showPlaying);
     media.addEventListener('play', () => parentPost({ action: 'playing' })); // so the page can pause any other
+    // Opened from a link: pressing Play there was the request to play, and at the end it closes.
+    if (fromLink) {
+      media.addEventListener('ended', () => parentPost({ action: 'stop', ended: true }));
+      media.addEventListener('loadedmetadata', () => media.play().catch(() => {}), { once: true });
+    }
     media.addEventListener('volumechange', () => {
       mute.setAttribute('aria-pressed', String(media.muted));
       mute.setAttribute('aria-label', media.muted ? 'Unmute' : 'Mute');
@@ -112,6 +117,7 @@
   }
 
   play.addEventListener('click', toggle);
+  stopBtn.addEventListener('click', () => { if (media) media.pause(); parentPost({ action: 'stop' }); });
   screen.addEventListener('click', toggle);
   seek.addEventListener('input', () => {
     seeking = true;
@@ -135,6 +141,7 @@
   });
   // Keyboard: space or K plays and pauses, arrows step 5 seconds, M mutes.
   document.addEventListener('keydown', (e) => {
+    if (fromLink && e.key === 'Escape' && !document.fullscreenElement) { e.preventDefault(); if (media) media.pause(); return parentPost({ action: 'stop' }); }
     if (!media || card.dataset.state !== 'ready' || e.altKey || e.ctrlKey || e.metaKey) return;
     const onButton = e.target instanceof HTMLButtonElement;
     if ((e.key === ' ' && !onButton) || e.key === 'k') { e.preventDefault(); toggle(); }
@@ -151,6 +158,7 @@
     if (!d || d.type !== 'repoplay' || !nonce || d.nonce !== nonce) return;
     if (d.command === 'pause') { if (media) media.pause(); return; }
     applyTheme(d.theme);
+    if (d.link === true && !fromLink) { fromLink = true; stopBtn.hidden = false; }
     if (typeof d.name === 'string' && d.name !== name) { name = d.name; nameEl.textContent = name; nameEl.title = name; }
     if (d.state === 'loading') {
       const total = Number(d.total) || 0, loaded = Number(d.loaded) || 0;

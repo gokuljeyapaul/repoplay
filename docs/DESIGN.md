@@ -10,7 +10,7 @@ RepoPlay lives inside GitHub's pages, so it should look like part of GitHub, not
 - **One accent.** The round play button and the progress bar use GitHub's primary button green; download progress uses its accent blue; errors use its danger red with a warning sign, never colour alone.
 - **The Play pill** beside links matches GitHub's small default button: 24 px tall, rounded, with a green play triangle. For video it reads "Close" while its player is open.
 - **Audio from a link plays in place**: the pill becomes a 26 px control in the same spot (pause or play in green, stop in red, the time, a thin progress line along its bottom edge). Stop, Escape, or reaching the end turns it back into the pill. Nothing else on the page moves.
-- **Video from a link** goes below the rest of the line, never in the middle of a sentence; up to 640 px wide. In a table, such as a folder list, it goes in a row of its own under the link's row: table rows have a fixed height, and anything taller would spill over the rows below.
+- **Video from a link** starts at once (pressing Play asked for it), has a red stop beside its play button that closes it, and closes when the video ends. A file page's own player waits for play and has no stop. It goes below the rest of the line, never in the middle of a sentence; up to 640 px wide. In a table, such as a folder list, it goes in a row of its own under the link's row: table rows have a fixed height, and anything taller would spill over the rows below.
 - **One sound at a time**: starting any player or control pauses the others.
 - **Light or dark** comes from the page's real background; a transparent one is ignored and the system setting decides.
 - **A video file with only sound** shows no black screen, just the control bar.

@@ -1,0 +1,9 @@
+$ npx playwright test -g "video from a link starts|file.s own page waits"   (before the change)
+  ✘  1 tests/e2e/repoplay.spec.mjs:404:1 › a video from a link starts at once, has a red stop that closes it, and closes itself at the end (6.8s)
+  ✓  2 tests/e2e/repoplay.spec.mjs:426:1 › the player on a file's own page waits for play and has no stop (1.3s)
+    Error: expect(received).toBeGreaterThan(expected)
+    Expected: > 0
+    Received:   0
+  1 failed
+  1 passed (9.5s)
+exit 1

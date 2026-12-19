@@ -176,9 +176,12 @@ for (const [i, [name, kind]] of samples.entries()) {
       if (!(await f.locator('video').evaluate((v) => v.videoWidth))) throw new Error('no picture');
       const hidden = await uncoveredButtons();
       if (hidden.length) throw new Error(`the player covers: ${hidden.join(', ')}`);
-      await f.locator('#play').click();
       const video = f.locator('video');
       await video.evaluate((v) => { v.loop = true; });
+      // Opened from a link, it should start by itself; press play only if it has not.
+      let started = false;
+      for (let k = 0; k < 20 && !started; k++) { await page.waitForTimeout(100); started = await video.evaluate((v) => !v.paused && v.currentTime > 0); }
+      if (!started) await f.locator('#play').click();
       let t = 0;
       for (let k = 0; k < 30 && !(t > 0); k++) { await page.waitForTimeout(100); t = await video.evaluate((v) => v.currentTime); }
       if (!(t > 0)) {
