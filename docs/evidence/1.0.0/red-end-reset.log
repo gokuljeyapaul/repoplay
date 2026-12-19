@@ -1,0 +1,7 @@
+$ npx playwright test -g "when the sound ends"   (before the change)
+  ✘  1 tests/e2e/repoplay.spec.mjs:391:1 › when the sound ends, the control turns back into the Play button; its stop button is red (1.3s)
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: "rgb(209, 36, 47)"
+    Received: "rgb(89, 99, 110)"
+  1 failed
+exit 1

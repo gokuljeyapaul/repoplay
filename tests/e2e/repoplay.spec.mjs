@@ -387,3 +387,16 @@ test('in a README, audio plays in place on the link\'s line; video opens below t
   await page.locator('#l-webm + .repoplay-play').click();
   await expect(page.locator('li:has(#l-webm) > .repoplay-inline iframe.repoplay-frame')).toHaveCount(1);
 });
+
+test('when the sound ends, the control turns back into the Play button; its stop button is red', async ({ page }) => {
+  await signIn(page);
+  await page.goto(FOLDER);
+  await rowButton(page, 'tone.wav').click(); // a 1-second file
+  const mini = await miniReady(page);
+  const red = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fgColor-danger').trim());
+  expect(red).toBe('#d1242f');
+  expect(await mini.locator('#stop').evaluate((b) => getComputedStyle(b).color)).toBe('rgb(209, 36, 47)');
+  await expect(page.locator('iframe.repoplay-mini')).toHaveCount(0, { timeout: 5000 });
+  await expect(rowButton(page, 'tone.wav')).toBeVisible();
+  await expect(rowButton(page, 'tone.wav')).toHaveText('Play');
+});

@@ -46,7 +46,7 @@
     const entry = frames.get(e.data.nonce);
     if (!entry || !entry.frame.isConnected) return frames.delete(e.data.nonce);
     const { frame } = entry;
-    if (e.data.action === 'stop') return entry.onStop && entry.onStop();
+    if (e.data.action === 'stop') return entry.onStop && entry.onStop(e.data.ended === true);
     if (e.data.action === 'playing') {
       // One sound at a time: starting one pauses every other.
       for (const [nonce, other] of frames) {
@@ -208,11 +208,13 @@
   // Audio: the Play button turns into a small control in the same place (play or pause, stop,
   // time). Stop turns it back into the Play button.
   function openMini(btn, info) {
-    const frame = makeFrame(info, 'mini', () => {
+    const frame = makeFrame(info, 'mini', (ended) => {
+      // Stop pressed: focus goes back to Play. Played to the end: focus moves only if it was in the control.
+      const hadFocus = document.activeElement === frame;
       for (const [nonce, entry] of frames) if (entry.frame === frame) frames.delete(nonce);
       frame.remove();
       btn.hidden = false;
-      btn.focus();
+      if (!ended || hadFocus) btn.focus();
     });
     // From the keyboard, focus follows into the control; a mouse click leaves it where it is.
     if (btn.matches(':focus-visible')) {

@@ -72,7 +72,9 @@
     media.addEventListener('timeupdate', showTime);
     media.addEventListener('durationchange', showTime);
     media.addEventListener('play', () => { held = false; showPlaying(); post({ action: 'playing' }); });
-    for (const ev of ['pause', 'ended']) media.addEventListener(ev, showPlaying);
+    media.addEventListener('pause', showPlaying);
+    // Played to the end: turn back into the Play button.
+    media.addEventListener('ended', () => post({ action: 'stop', ended: true }));
     media.addEventListener('error', () => {
       const why = `Chrome can’t play this ${label} file (${fmtSize(d.buffer.byteLength)}). Use GitHub’s Raw button to download it.`;
       pill.title = why;
