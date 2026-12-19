@@ -6,8 +6,37 @@
   <link rel="stylesheet" href="player.css">
 </head>
 <body>
-  <div id="status" role="status" aria-live="polite">Loading…</div>
-  <div id="media"></div>
+  <div class="card" id="card" data-state="loading">
+    <div class="screen" id="screen" hidden></div>
+    <div class="bar">
+      <button type="button" class="play" id="play" aria-label="Play" disabled>
+        <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z"/></svg>
+        <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>
+        <svg class="i-alert" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a1 1 0 0 1 .87.5l6.5 11.3A1 1 0 0 1 14.5 15h-13a1 1 0 0 1-.87-1.5L7.13 2A1 1 0 0 1 8 1.5Zm0 4a.75.75 0 0 0-.75.75v3.5a.75.75 0 0 0 1.5 0v-3.5A.75.75 0 0 0 8 5.5Zm0 7.25a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8Z"/></svg>
+        <span class="spinner" aria-hidden="true"></span>
+      </button>
+      <div class="main">
+        <div class="top">
+          <span class="name" id="name"></span>
+          <span class="meta" id="meta"></span>
+        </div>
+        <span class="time" id="time" aria-hidden="true"></span>
+        <span class="status" id="status" role="status" aria-live="polite"></span>
+        <div class="track">
+          <div class="fill" id="fill"></div>
+          <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek" disabled>
+        </div>
+      </div>
+      <button type="button" class="tool speed" id="speed" aria-label="Playback speed 1×" disabled>1×</button>
+      <button type="button" class="tool" id="mute" aria-label="Mute" aria-pressed="false" disabled>
+        <svg class="i-vol" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.6 2.3a.6.6 0 0 1 1 .5v10.4a.6.6 0 0 1-1 .5L4.5 11H2.6A1.1 1.1 0 0 1 1.5 9.9V6.1c0-.6.5-1.1 1.1-1.1h1.9Z"/><path d="M11 5.3a3.6 3.6 0 0 1 0 5.4M12.9 3.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <svg class="i-muted" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.6 2.3a.6.6 0 0 1 1 .5v10.4a.6.6 0 0 1-1 .5L4.5 11H2.6A1.1 1.1 0 0 1 1.5 9.9V6.1c0-.6.5-1.1 1.1-1.1h1.9Z"/><path d="m11 6 4 4m0-4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="tool" id="full" aria-label="Full screen" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V3.2c0-.4.3-.7.7-.7H6M10 2.5h2.8c.4 0 .7.3.7.7V6M13.5 10v2.8c0 .4-.3.7-.7.7H10M6 13.5H3.2a.7.7 0 0 1-.7-.7V10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
   <script src="player.js"></script>
 </body>
 </html>

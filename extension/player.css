@@ -1,7 +1,126 @@
-:root { color-scheme: light dark; }
-html, body { margin: 0; background: transparent; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-#status { padding: 6px 2px; }
-#status.error { color: #d1242f; }
-@media (prefers-color-scheme: dark) { #status.error { color: #ff7b72; } }
-audio { display: block; width: 100%; margin-top: 8px; }
-video { display: block; width: 100%; max-height: 392px; background: #000; border-radius: 6px; }
+/* RepoPlay player. Colours come from the GitHub page it sits in (sent by content.js as
+   --rp-* values); these are the fallbacks, GitHub's own light and dark defaults. */
+:root {
+  color-scheme: light;
+  --rp-bg: #ffffff; --rp-surface: #f6f8fa; --rp-fg: #1f2328; --rp-muted: #59636e;
+  --rp-border: #d1d9e0; --rp-track: #d1d9e0; --rp-accent: #1f883d; --rp-on-accent: #ffffff;
+  --rp-progress: #0969da; --rp-danger: #d1242f; --rp-focus: #0969da; --rp-hover: #eff2f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --rp-bg: #0d1117; --rp-surface: #151b23; --rp-fg: #f0f6fc; --rp-muted: #9198a1;
+    --rp-border: #3d444d; --rp-track: #3d444d; --rp-accent: #238636; --rp-on-accent: #ffffff;
+    --rp-progress: #4493f8; --rp-danger: #f85149; --rp-focus: #1f6feb; --rp-hover: #262c36;
+  }
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body {
+  font: 14px/20px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  color: var(--rp-fg); -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+svg { display: block; width: 16px; height: 16px; fill: currentColor; }
+
+.card { border: 1px solid var(--rp-border); border-radius: 6px; background: var(--rp-surface); overflow: hidden; }
+
+/* Video */
+.screen { position: relative; background: #000; display: flex; justify-content: center; cursor: pointer; }
+.screen video { display: block; width: 100%; max-height: 480px; object-fit: contain; }
+.screen:fullscreen video { max-height: none !important; }
+.screen:fullscreen video { max-height: none; height: 100%; }
+
+/* Control bar */
+.bar { display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 64px; }
+.main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+.top { grid-area: 1 / 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.meta { color: var(--rp-muted); font-size: 12px; white-space: nowrap; flex: none; }
+.time, .status { grid-area: 1 / 2; justify-self: end; color: var(--rp-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The big round button: play, pause, a spinner while loading, an alert on error. */
+.play {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer;
+  background: var(--rp-accent); color: var(--rp-on-accent);
+  transition: filter .15s, transform .15s;
+}
+.play:hover:not(:disabled) { filter: brightness(1.08); }
+.play:active:not(:disabled) { transform: scale(.94); }
+.play svg { grid-area: 1 / 1; width: 16px; height: 16px; }
+.play .i-play { margin-left: 2px; }
+.play > * { display: none !important; }
+[data-state="ready"] .play:not([aria-pressed="true"]) .i-play,
+[data-state="ready"] .play[aria-pressed="true"] .i-pause { display: block !important; }
+[data-state="loading"] .play { background: var(--rp-hover); cursor: default; }
+[data-state="loading"] .spinner { display: block !important; }
+[data-state="error"] .play { background: transparent; color: var(--rp-danger); cursor: default; }
+[data-state="error"] .i-alert { display: block !important; width: 20px; height: 20px; }
+
+.spinner {
+  grid-area: 1 / 1; width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid var(--rp-track); border-top-color: var(--rp-progress);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Seek bar: a thin track that thickens on hover. The fill shows play position, or
+   download progress while loading. */
+.track { grid-area: 2 / 1 / 3 / 3; position: relative; height: 24px; display: flex; align-items: center; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--rp-track); }
+.fill { position: absolute; left: 0; height: 4px; width: 0; border-radius: 2px; background: var(--rp-accent); pointer-events: none; }
+[data-state="loading"] .fill { background: var(--rp-progress); transition: width .2s; }
+[data-state="error"] .track { display: none; }
+input[type=range] {
+  position: relative; width: 100%; height: 24px; margin: 0; background: transparent;
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+}
+input[type=range]:disabled { cursor: default; }
+input[type=range]::-webkit-slider-runnable-track { height: 24px; background: transparent; }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px; margin-top: 6px; border-radius: 50%;
+  background: var(--rp-accent); border: 2px solid var(--rp-surface); opacity: 0; transition: opacity .15s;
+}
+.track:hover input:not(:disabled)::-webkit-slider-thumb, input:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.track:hover::before, .track:hover .fill { height: 6px; }
+
+.status { display: none; }
+[data-state="loading"] .status, [data-state="error"] .status { display: block; }
+[data-state="error"] .status { grid-area: 2 / 1 / 3 / 3; justify-self: start; color: var(--rp-danger); white-space: normal; padding: 2px 0; }
+[data-state="error"] .time, [data-state="loading"] .time { display: none; }
+
+/* Small square tools: speed, mute, full screen. */
+.tool {
+  flex: none; min-width: 32px; height: 32px; padding: 0 6px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--rp-muted); cursor: pointer;
+  display: grid; place-items: center; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.tool:hover:not(:disabled) { background: var(--rp-hover); color: var(--rp-fg); }
+.tool:disabled { visibility: hidden; }
+.tool[hidden] { display: none; }
+#mute .i-muted, #mute[aria-pressed="true"] .i-vol { display: none; }
+#mute[aria-pressed="true"] .i-muted { display: block; }
+[data-state="error"] .tool { display: none; }
+
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--rp-focus); outline-offset: 2px; }
+input[type=range]:focus-visible { outline-offset: 0; border-radius: 4px; }
+
+/* Narrow: the name gets the whole first line; time sits beside the seek bar. */
+@media (max-width: 420px) {
+  .bar { gap: 8px; padding: 8px 10px; }
+  .meta, .speed { display: none; }
+  .time, [data-state="loading"] .status { grid-area: 2 / 2; }
+  .track { grid-area: 2 / 1; }
+}
+@media (max-width: 360px) {
+  .play { width: 32px; height: 32px; }
+  .time .total, #mute { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .spinner { animation-duration: 2.4s; }
+}

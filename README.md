@@ -3,7 +3,13 @@
 A Chrome extension that plays audio and video files from your GitHub repositories, private ones included, right on the page. No download, no server, no sign-in of its own.
 
 - **On a file page** (`github.com/you/repo/blob/main/song.mp3`), a player appears above the file.
-- **Next to links** to media files in READMEs, file lists, issues and pull requests, a small ▶ button opens a player inline.
+- **Next to links** to media files in READMEs, file lists, issues and pull requests, a small **Play** button opens a player inline.
+- **It looks like GitHub**, light or dark: it takes its colours from your GitHub theme. Play and pause, seek, speed (1×, 1.5×, 2×, 0.75×), mute and full screen; keyboard too (Space or K, arrows, M).
+
+![RepoPlay in a README, light theme](docs/images/light.png)
+![RepoPlay on a video file page, dark theme](docs/images/dark.png)
+
+*Captured from RepoPlay running in Chromium on a local test page. See [docs/DESIGN.md](docs/DESIGN.md) for the design rules.*
 
 Formats: mp3, wav, ogg, oga, opus, m4a, aac, flac, weba, mp4, m4v, webm, ogv, mov. What actually plays is up to your browser (see Limitations).
 

@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { launch } from './harness.mjs';
+import { launch, playerReady } from './harness.mjs';
 
 const PORT = 8443 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 
@@ -98,3 +98,116 @@ test('control: GitHub\'s page rules block a plain player, which is why RepoPlay 
   }));
   expect(result).toBe('blocked');
 });
+
+// ---- The player's own controls, theme and accessibility ----
+
+
+
+test('its own controls play, pause, change speed, mute and seek', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  await page.locator('#l-wav + .repoplay-play').click();
+  const f = await playerReady(page);
+  const audio = f.locator('audio');
+  const play = f.locator('#play');
+  await expect(f.locator('#name')).toHaveText('tone.wav');
+  await expect(f.locator('#meta')).toHaveText(/WAV · \d+ KB/);
+  await expect(f.locator('#time')).toHaveText('0:00.0 / 0:01.0');
+
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(play).toHaveAttribute('aria-label', 'Pause tone.wav');
+  await expect.poll(() => audio.evaluate((a) => a.currentTime)).toBeGreaterThan(0);
+  await play.click();
+  await expect(play).toHaveAttribute('aria-label', 'Play tone.wav');
+  expect(await audio.evaluate((a) => a.paused)).toBe(true);
+
+  await f.locator('#speed').click();
+  await expect(f.locator('#speed')).toHaveText('1.5×');
+  expect(await audio.evaluate((a) => a.playbackRate)).toBe(1.5);
+  await f.locator('#mute').click();
+  await expect(f.locator('#mute')).toHaveAttribute('aria-label', 'Unmute');
+  expect(await audio.evaluate((a) => a.muted)).toBe(true);
+
+  await f.locator('#seek').focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => audio.evaluate((a) => a.currentTime / a.duration)).toBeGreaterThan(0.95);
+});
+
+test('works from the keyboard', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  const btn = page.locator('#l-wav + .repoplay-play');
+  await btn.focus();
+  await page.keyboard.press('Enter');
+  await expect(btn).toHaveAttribute('aria-expanded', 'true');
+  await expect(btn).toHaveText('Close');
+  const f = await playerReady(page);
+  await page.keyboard.press('Tab'); // from the button into its player
+  await expect(f.locator('#play')).toBeFocused();
+  expect(await f.locator('#play').evaluate((b) => getComputedStyle(b).outlineStyle)).toBe('solid');
+  await page.keyboard.press('k');
+  await expect(f.locator('#play')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('takes its colours from the GitHub theme, light or dark', async ({ page }) => {
+  await signIn(page);
+  for (const [theme, bg, fg] of [['light', 'rgb(246, 248, 250)', 'rgb(31, 35, 40)'], ['dark', 'rgb(21, 27, 35)', 'rgb(240, 246, 252)']]) {
+    await page.goto(`https://github.com/me/private/blob/main/audio/hello.mp3?theme=${theme}`);
+    const f = await playerReady(page);
+    expect(await f.locator('#card').evaluate((c) => getComputedStyle(c).backgroundColor)).toBe(bg);
+    expect(await f.locator('#name').evaluate((c) => getComputedStyle(c).color)).toBe(fg);
+  }
+});
+
+test('each frame is sized to its player, and video keeps its shape', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  await page.locator('#l-wav + .repoplay-play').click();
+  await page.locator('#l-webm + .repoplay-play').click();
+  await playerReady(page, 0); await playerReady(page, 1);
+  const frames = page.locator('iframe.repoplay-frame');
+  for (const i of [0, 1]) {
+    const card = await frame(page, i).locator('#card').evaluate((c) => c.getBoundingClientRect().height);
+    await expect.poll(() => frames.nth(i).evaluate((f) => f.getBoundingClientRect().height)).toBe(Math.ceil(card));
+  }
+  // The 64×64 test clip shows at most twice its size, not stretched to the page.
+  const v = await frame(page, 1).locator('video').evaluate((v) => v.getBoundingClientRect().height);
+  expect(v).toBeLessThanOrEqual(128);
+});
+
+// WCAG 2.2 AA: text contrast at least 4.5:1, click targets at least 24×24 px.
+const AUDIT = () => {
+  const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+  const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const bgOf = (el) => { for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (!/rgba\(.*, 0\)|transparent/.test(c)) return c; } return 'rgb(255, 255, 255)'; };
+  const problems = [];
+  for (const el of document.querySelectorAll('.name, .meta, .time, .status, .tool, .repoplay-play')) {
+    const box = el.getBoundingClientRect();
+    if (!box.width || getComputedStyle(el).visibility === 'hidden' || !el.textContent.trim()) continue;
+    const r = ratio(getComputedStyle(el).color, bgOf(el));
+    if (r < 4.5) problems.push(`${el.className || el.id} "${el.textContent.trim()}" contrast ${r.toFixed(2)}`);
+  }
+  for (const el of document.querySelectorAll('button, input')) {
+    const box = el.getBoundingClientRect();
+    if (box.width && getComputedStyle(el).visibility !== 'hidden' && (box.width < 24 || box.height < 24))
+      problems.push(`${el.id || el.className} target ${box.width}×${box.height}`);
+  }
+  return problems;
+};
+
+for (const theme of ['light', 'dark']) {
+  test(`meets contrast and target sizes (${theme})`, async ({ page }) => {
+    await signIn(page);
+    await page.goto(`https://github.com/me/private/blob/main/README.md?theme=${theme}`);
+    for (const id of ['#l-wav', '#l-webm', '#l-gone']) await page.locator(`${id} + .repoplay-play`).click();
+    await playerReady(page, 0); await playerReady(page, 1);
+    await expect(frame(page, 2).locator('[role=status]')).toContainText(/couldn.t load/i);
+    expect(await page.evaluate(AUDIT)).toEqual([]);
+    const players = page.frames().filter((x) => x.url().startsWith('chrome-extension:'));
+    expect(players).toHaveLength(3);
+    for (const f of players) expect(await f.evaluate(AUDIT)).toEqual([]);
+  });
+}

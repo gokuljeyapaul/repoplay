@@ -1,0 +1,7 @@
+{
+  "change": "UI: custom player matching GitHub's theme, Play pill, sized frames, store images and demo redone",
+  "local": { "verify_exit": 0, "unit": "9 of 9", "browser": "13 of 13", "browser_repeated_3x": "39 of 39", "demo_video_mb": 2.1 },
+  "measured_by_tests": ["text contrast >= 4.5:1 light and dark", "targets >= 24x24 px", "visible focus ring", "keyboard control", "theme colours applied", "frame fits player", "small video not enlarged past 2x"],
+  "looked_at": ["light and dark README with players", "file page", "loading state", "380 px width", "store screenshots and tiles", "demo frames"],
+  "not_verified": ["real github.com pages and their colour variable names"]
+}

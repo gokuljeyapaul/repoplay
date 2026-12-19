@@ -11,7 +11,8 @@
 Listen to and watch media files in your GitHub repositories without downloading them.
 
 • Open an audio or video file on GitHub and a player appears above it.
-• Links to media files in READMEs, file lists, issues and pull requests get a small ▶ button that plays them inline.
+• Links to media files in READMEs, file lists, issues and pull requests get a small Play button that plays them inline.
+• Looks like GitHub, in light or dark: play, seek, speed, mute and full screen, and it works from the keyboard.
 • Works with private repositories you can already see. It uses your existing GitHub sign-in, just like GitHub's Raw button.
 • Formats: mp3, wav, ogg, opus, m4a, aac, flac, mp4, webm and more, as far as Chrome can play them.
 
