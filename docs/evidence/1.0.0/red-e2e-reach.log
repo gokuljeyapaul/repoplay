@@ -1,0 +1,113 @@
+
+Running 6 tests using 1 worker
+
+[1/6] tests/e2e/repoplay.spec.mjs:440:1 › streams a file as it plays instead of downloading it all first
+  1) tests/e2e/repoplay.spec.mjs:440:1 › streams a file as it plays instead of downloading it all first 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: locator('iframe.repoplay-frame').first().contentFrame().locator('audio')
+    Expected pattern: /^https:\/\/raw\.githubusercontent\.com\/me\/private\/main\/audio\/hello\.mp3\?token=/
+    Received string:  "blob:chrome-extension://omkpdjcbfkedaaidhlpllbolcjgoacin/ec6ef3e4-cc3b-4077-8e52-ea77d79cbf7a"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" locator('iframe.repoplay-frame').first().contentFrame().locator('audio') with timeout 5000ms
+      - waiting for locator('iframe.repoplay-frame').first().contentFrame().locator('audio')
+        14 × locator resolved to <audio hidden="" preload="metadata" aria-label="hello.mp3" src="blob:chrome-extension://omkpdjcbfkedaaidhlpllbolcjgoacin/ec6ef3e4-cc3b-4077-8e52-ea77d79cbf7a"></audio>
+           - unexpected value "blob:chrome-extension://omkpdjcbfkedaaidhlpllbolcjgoacin/ec6ef3e4-cc3b-4077-8e52-ea77d79cbf7a"
+
+
+      444 |   const audio = f.locator('audio');
+      445 |   // The player reads the file straight from GitHub's raw host, with the short-lived address GitHub gave.
+    > 446 |   await expect(audio).toHaveAttribute('src', /^https:\/\/raw\.githubusercontent\.com\/me\/private\/main\/audio\/hello\.mp3\?token=/);
+          |                       ^
+      447 |   await expect(f.locator('#meta')).toHaveText(/^MP3 · \d+ KB$/);
+      448 |   await audio.evaluate((a) => a.play());
+      449 |   expect(await audio.evaluate(PEAK)).toBeGreaterThan(0.02);
+        at /home/user/repoplay/tests/e2e/repoplay.spec.mjs:446:23
+
+    Error Context: test-results/repoplay-streams-a-file-as-e2b78-of-downloading-it-all-first/error-context.md
+
+
+[2/6] tests/e2e/repoplay.spec.mjs:455:1 › falls back to downloading a file Chrome will not stream (served as plain text)
+[3/6] tests/e2e/repoplay.spec.mjs:464:1 › a raw media link opened in its own tab plays in RepoPlay's player, with a way to the original
+  2) tests/e2e/repoplay.spec.mjs:464:1 › a raw media link opened in its own tab plays in RepoPlay's player, with a way to the original 
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected pattern: /^chrome-extension:\/\/[a-p]{32}\/player\.html#watch=/
+    Received string:  "https://raw.githubusercontent.com/me/private/main/audio/tone.wav?token=T0KEN"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        14 × locator resolved to <html>…</html>
+           - unexpected value "https://raw.githubusercontent.com/me/private/main/audio/tone.wav?token=T0KEN"
+
+
+      469 |   expect(href.startsWith(raw)).toBe(true);
+      470 |   await page.goto(href).catch(() => {}); // the navigation is redirected to the extension
+    > 471 |   await expect(page).toHaveURL(/^chrome-extension:\/\/[a-p]{32}\/player\.html#watch=/);
+          |                      ^
+      472 |   await expect(page.locator('#name')).toHaveText('tone.wav');
+      473 |   await expect(page.locator('#play:not([disabled])')).toBeVisible();
+      474 |   await expect(page).toHaveTitle('tone.wav · RepoPlay');
+        at /home/user/repoplay/tests/e2e/repoplay.spec.mjs:471:22
+
+    Error Context: test-results/repoplay-a-raw-media-link--e1d64--with-a-way-to-the-original/error-context.md
+
+
+[4/6] tests/e2e/repoplay.spec.mjs:485:1 › does not take over raw links that are not media, or the expired ones GitHub refuses
+[5/6] tests/e2e/repoplay.spec.mjs:491:1 › plays media files linked from a gist
+  3) tests/e2e/repoplay.spec.mjs:491:1 › plays media files linked from a gist ──────────────────────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Target page, context or browser has been closed
+    Call log:
+      - waiting for locator('#g-song + .repoplay-play')
+
+
+      491 | test('plays media files linked from a gist', async ({ page }) => {
+      492 |   await page.goto('https://gist.github.com/me/0123abcd');
+    > 493 |   await page.locator('#g-song + .repoplay-play').click();
+          |                                                  ^
+      494 |   const mini = await miniReady(page);
+      495 |   await expect(mini.locator('audio')).toHaveAttribute('src', /^https:\/\/gist\.githubusercontent\.com\/me\/0123abcd\/raw\/9f8e7d\/song\.mp3$/);
+      496 |   expect(await mini.locator('audio').evaluate(PEAK)).toBeGreaterThan(0.02);
+        at /home/user/repoplay/tests/e2e/repoplay.spec.mjs:493:50
+
+    Error Context: test-results/repoplay-plays-media-files-linked-from-a-gist/error-context.md
+
+
+[6/6] tests/e2e/repoplay.spec.mjs:499:1 › plays audio and video attached to a private repository's release
+  4) tests/e2e/repoplay.spec.mjs:499:1 › plays audio and video attached to a private repository's release 
+
+    TimeoutError: locator.waitFor: Timeout 15000ms exceeded.
+    Call log:
+      - waiting for locator('iframe.repoplay-mini').first().contentFrame().locator('#pill[data-state="ready"]') to be visible
+
+
+       at harness.mjs:68
+
+      66 | export async function miniReady(page, nth = 0) {
+      67 |   const mini = page.frameLocator('iframe.repoplay-mini').nth(nth);
+    > 68 |   await mini.locator('#pill[data-state="ready"]').waitFor({ timeout: 15000 });
+         |                                                   ^
+      69 |   return mini;
+      70 | }
+      71 |
+        at miniReady (/home/user/repoplay/tests/e2e/harness.mjs:68:51)
+        at /home/user/repoplay/tests/e2e/repoplay.spec.mjs:503:22
+
+    Error Context: test-results/repoplay-plays-audio-and-v-170bf-rivate-repository-s-release/error-context.md
+
+
+  4 failed
+    tests/e2e/repoplay.spec.mjs:440:1 › streams a file as it plays instead of downloading it all first 
+    tests/e2e/repoplay.spec.mjs:464:1 › a raw media link opened in its own tab plays in RepoPlay's player, with a way to the original 
+    tests/e2e/repoplay.spec.mjs:491:1 › plays media files linked from a gist ───────────────────────
+    tests/e2e/repoplay.spec.mjs:499:1 › plays audio and video attached to a private repository's release 
+  2 passed (1.0m)
+exit 1

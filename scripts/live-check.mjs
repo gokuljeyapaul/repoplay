@@ -3,7 +3,7 @@
 // Writes live-output/live-check.json and screenshots; exits 1 if any check fails.
 //   node scripts/live-check.mjs [--repo owner/name] [--ref main]
 import { chromium } from '@playwright/test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,6 +27,8 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'r
 });
 const page = ctx.pages()[0] ?? (await ctx.newPage());
 const results = [];
+// Checks that could not run here, and why. Never counted as passed.
+const notRun = [];
 async function check(name, fn) {
   try {
     const note = await fn();
@@ -293,6 +295,16 @@ await check('file page: a player above an audio file, visible on screen', async 
   return `${Math.round(box.width)}×${Math.round(box.height)}, ${place.gap}px below the file's header, Play button clear`;
 });
 
+await check('file page: the player streams from GitHub\'s raw host and shows the file\'s real size', async () => {
+  const f = frames().nth(0);
+  const src = await f.locator('audio').getAttribute('src');
+  if (!/^https:\/\/raw\.githubusercontent\.com\//.test(src || '')) throw new Error(`the player's source is ${String(src).slice(0, 60)}`);
+  const want = `MP3 · ${Math.round(statSync(new URL('../docs/samples/melody.mp3', import.meta.url)).size / 1024)} KB`;
+  const meta = await f.locator('#meta').textContent();
+  if (meta !== want) throw new Error(`shown as "${meta}", expected "${want}"`);
+  return `${new URL(src).host}, ${meta}`;
+});
+
 await check('theme: the player takes GitHub\'s own colours', async () => {
   const pageColour = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bgColor-muted').trim());
   if (!pageColour) {
@@ -314,8 +326,60 @@ await check('file page: a file with no extension is recognised from its first by
   return meta;
 });
 
+await check('a raw media link opened in its own tab plays in RepoPlay\'s player', async () => {
+  const raw = `https://raw.githubusercontent.com/${REPO}/${REF}/docs/samples/melody.mp3`;
+  await page.goto(raw, { timeout: 45000 }).catch(() => {}); // redirected to the extension
+  await page.waitForURL(/^chrome-extension:\/\/[a-p]{32}\/player\.html#watch=/, { timeout: 15000 });
+  const card = page.locator('#card');
+  for (let i = 0; i < 200 && (await card.getAttribute('data-state')) === 'loading'; i++) await page.waitForTimeout(100);
+  if ((await card.getAttribute('data-state')) !== 'ready') throw new Error(await page.locator('#status').textContent());
+  const audio = page.locator('audio');
+  let t = 0;
+  for (let i = 0; i < 20 && !(t > 0); i++) { await page.waitForTimeout(100); t = await audio.evaluate((a) => a.currentTime); }
+  if (!(t > 0)) await page.locator('#play').click();
+  await audio.evaluate((a) => { a.loop = true; });
+  const peak = await audio.evaluate(PEAK);
+  if (!(peak > 0.02)) throw new Error(`it plays, but no sound comes out (peak ${peak})`);
+  const original = await page.locator('#original').getAttribute('href');
+  if (original !== raw + '?repoplay=original') throw new Error(`"Open the original" goes to ${original}`);
+  await page.screenshot({ path: join(OUT, 'raw-tab.png') });
+  const want = `MP3 · ${Math.round(statSync(new URL('../docs/samples/melody.mp3', import.meta.url)).size / 1024)} KB`;
+  const meta = await page.locator('#meta').textContent();
+  if (meta !== want) throw new Error(`shown as "${meta}", expected "${want}"`);
+  return `${await page.title()}, ${meta}, sound peak ${peak}`;
+});
+
+// A release download: needs a published release of this repository with an audio or video file.
+{
+  await page.goto(`https://github.com/${REPO}/releases/latest`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  const tag = /\/releases\/tag\/([^/?#]+)/.exec(page.url());
+  const assets = tag && page.locator(`a[href*="/releases/download/${tag[1]}/"]`).filter({ hasText: /\.(webm|mp3|mp4)$/ });
+  if (assets) await assets.first().waitFor({ timeout: 20000 }).catch(() => {});
+  if (!assets || !(await assets.count())) {
+    notRun.push({ name: 'plays a file attached to a release', why: tag ? `release ${tag[1]} has no audio or video file` : 'no published release yet' });
+    console.log(`NOT RUN plays a file attached to a release: ${notRun.at(-1).why}`);
+  } else {
+    await check(`plays a file attached to release ${tag[1]}`, async () => {
+      const name = (await assets.first().textContent()).trim();
+      const btn = page.locator(`.repoplay-play[aria-label="Play ${name}"]`).first();
+      await btn.waitFor({ timeout: 15000 });
+      await btn.click();
+      const f = await ready(0);
+      const media = f.locator('video');
+      const src = await media.getAttribute('src');
+      let t = 0;
+      for (let i = 0; i < 20 && !(t > 0); i++) { await page.waitForTimeout(100); t = await media.evaluate((m) => m.currentTime); }
+      if (!(t > 0)) await f.locator('#play').click();
+      for (let i = 0; i < 30 && !(t > 0); i++) { await page.waitForTimeout(100); t = await media.evaluate((m) => m.currentTime); }
+      if (!(t > 0)) throw new Error('it did not start');
+      return `${name}, streamed from ${new URL(src).host}, ${await f.locator('#meta').textContent()}`;
+    });
+  }
+}
+notRun.push({ name: 'plays a file linked from a gist', why: 'needs a public gist with a media file; checked against a stand-in only' });
+
 await ctx.close();
 const failed = results.filter((r) => !r.ok);
-writeFileSync(join(OUT, 'live-check.json'), JSON.stringify({ repo: REPO, ref: REF, at: new Date().toISOString(), ci: inCI, results }, null, 2) + '\n');
+writeFileSync(join(OUT, 'live-check.json'), JSON.stringify({ repo: REPO, ref: REF, at: new Date().toISOString(), ci: inCI, results, not_run: notRun }, null, 2) + '\n');
 console.log(`${results.length - failed.length} of ${results.length} live checks passed`);
 process.exit(failed.length ? 1 : 0);

@@ -6,10 +6,15 @@
  *   pause, stop, time. For video, a player opens below the line, or in a row of its own below a
  *   table row, so it never covers anything.
  *
- * The file is fetched with your own GitHub sign-in, exactly as the page's "Raw" button would,
- * so private repositories work for you and for no one else. The bytes go straight to the
- * player, which runs in the extension's own frame because GitHub's page rules do not allow
- * players from other sources. Nothing is stored or sent anywhere else.
+ * The file is opened with your own GitHub sign-in, exactly as the page's "Raw" button would,
+ * so private repositories work for you and for no one else: this script asks GitHub for the
+ * file's first bytes, and GitHub answers with the file's short-lived address on its raw-file
+ * host. The player streams from that address as it plays, so a file of any size starts at once.
+ * The player runs in the extension's own frame because GitHub's page rules do not allow players
+ * from other sources. If Chrome cannot stream a file, the file is downloaded here (up to 200 MB)
+ * and handed to the player instead. Release files and gist files come from hosts that do not let
+ * this page read them, so the extension's background worker asks GitHub for those.
+ * Nothing is stored or sent anywhere else.
  */
 (() => {
   'use strict';
@@ -39,7 +44,8 @@
     return theme;
   }
 
-  // nonce -> { frame, onStop }: to size each frame to its content, close it, and pause the others.
+  // nonce -> { frame, onStop, info, send, tries }: to size each frame to its content, close it,
+  // pause the others, and answer it when its stream fails.
   const frames = new Map();
   window.addEventListener('message', (e) => {
     if (e.origin !== EXT_ORIGIN || !e.data || e.data.type !== 'repoplay-frame') return;
@@ -47,6 +53,13 @@
     if (!entry || !entry.frame.isConnected) return frames.delete(e.data.nonce);
     const { frame } = entry;
     if (e.data.action === 'stop') return entry.onStop && entry.onStop(e.data.ended === true);
+    // Chrome could not stream the file: download it and hand over the bytes instead.
+    if (e.data.action === 'fallback' && entry.send && !entry.fellBack) { entry.fellBack = true; return download(entry.info, entry.send); }
+    // The stream broke partway (most likely its short-lived address expired): get a fresh address.
+    if (e.data.action === 'refresh' && entry.send) {
+      entry.tries = (entry.tries || 0) + 1;
+      return entry.tries <= 3 ? stream(entry.info, entry.send) : entry.send({ state: 'error', message: 'the connection to GitHub keeps dropping' });
+    }
     if (e.data.action === 'playing') {
       // One sound at a time: starting one pauses every other.
       for (const [nonce, other] of frames) {
@@ -73,7 +86,7 @@
     frame.title = 'RepoPlay: ' + info.name;
     frame.allow = 'autoplay; fullscreen';
     frame.src = chrome.runtime.getURL(kind + '.html') + '#' + nonce;
-    frames.set(nonce, { frame, onStop });
+    frames.set(nonce, { frame, onStop, info });
     frame.addEventListener('load', () => load(info, frame, nonce), { once: true });
     return frame;
   }
@@ -89,19 +102,67 @@
     const theme = pageTheme();
     const send = (msg, transfer) => frame.contentWindow &&
       frame.contentWindow.postMessage(Object.assign({ type: 'repoplay', nonce, name: info.name, theme, link: !!info.link }, msg), EXT_ORIGIN, transfer || []);
+    const entry = frames.get(nonce);
+    if (entry) entry.send = send;
+    send({ state: 'loading' });
+    stream(info, send);
+  }
+
+  function failure(info, e) {
+    if (e && e.status) {
+      const viaLink = !info.rawUrl.startsWith('https://github.com/') || info.via === 'release';
+      return e.status === 404 ? (viaLink ? 'not found, or the link has expired' : 'not found, or you don’t have access')
+        : e.status === 429 ? 'GitHub is limiting downloads right now; try again in a minute'
+        : 'GitHub answered ' + e.status;
+    }
+    // fetch() itself failing means the connection failed or was refused.
+    return e instanceof TypeError || (e && e.network) ? 'the download failed; check your connection' : (e && e.message) || 'the download failed';
+  }
+
+  // Finds where the file really is, its size, and its first bytes, without downloading it.
+  async function resolve(info) {
+    if (info.via === 'release' || info.via === 'gist') {
+      // These hosts do not let a page read them; the background worker may (see background.js).
+      const r = await chrome.runtime.sendMessage({ type: 'resolve', url: info.rawUrl });
+      if (!r || r.error) throw Object.assign(new Error(r ? r.error : 'the download failed'), { network: !!(r && r.network) });
+      return r;
+    }
+    // Same-origin request to github.com with your session; GitHub redirects to its raw-file
+    // host with a short-lived token for private files. Only the first 64 bytes are asked for.
+    const res = await fetch(info.rawUrl, { credentials: 'same-origin', headers: { Range: 'bytes=0-63' } });
+    const r = { ok: res.ok, status: res.status, url: res.url, total: 0, head: null };
+    if (!res.ok) return r;
+    const range = /\/(\d+)\s*$/.exec(res.headers.get('content-range') || '');
+    // GitHub's raw host does not let pages read the size of a partial answer; the background worker may.
+    if (range) r.total = Number(range[1]);
+    else if (res.status === 206) r.total = await chrome.runtime.sendMessage({ type: 'size', url: r.url }).catch(() => 0) || 0;
+    else r.total = Number(res.headers.get('content-length') || 0);
+    const reader = res.body.getReader();
+    const { value } = await reader.read();
+    reader.cancel().catch(() => {});
+    r.head = value ? Array.from(value.subarray(0, 64)) : null;
+    return r;
+  }
+
+  async function stream(info, send) {
+    try {
+      const r = await resolve(info);
+      if (!r.ok) throw { status: r.status };
+      send({ state: 'ready', src: r.url, total: r.total, kind: info.kind, mime: info.mime, label: info.label });
+    } catch (e) {
+      send({ state: 'error', message: failure(info, e) });
+    }
+  }
+
+  // The fallback: download the whole file (up to 200 MB) and hand the bytes to the player.
+  async function download(info, send) {
     send({ state: 'loading' });
     try {
-      // Same-origin request to github.com with your session; GitHub redirects to its raw-file
-      // host with a short-lived token for private files.
-      const res = await fetch(info.rawUrl, { credentials: 'same-origin' });
-      if (!res.ok) {
-        const viaLink = !info.rawUrl.startsWith('https://github.com/');
-        throw new Error(res.status === 404 ? (viaLink ? 'not found, or the link has expired' : 'not found, or you don’t have access')
-          : res.status === 429 ? 'GitHub is limiting downloads right now; try again in a minute'
-          : 'GitHub answered ' + res.status);
-      }
+      const res = info.via ? null : await fetch(info.rawUrl, { credentials: 'same-origin' });
+      if (!res) throw new Error('Chrome can’t play this file');
+      if (!res.ok) throw { status: res.status };
       const total = Number(res.headers.get('content-length') || 0);
-      if (total > MAX_BYTES) throw new Error('it’s ' + Math.round(total / 1048576) + ' MB, over the 200 MB RepoPlay plays inline');
+      if (total > MAX_BYTES) throw new Error('Chrome can’t stream it, and at ' + Math.round(total / 1048576) + ' MB it’s over the 200 MB RepoPlay downloads');
       // Read in pieces so the player can show progress.
       const reader = res.body.getReader();
       const chunks = [];
@@ -111,7 +172,7 @@
         if (done) break;
         chunks.push(value);
         loaded += value.byteLength;
-        if (loaded > MAX_BYTES) { reader.cancel(); throw new Error('it’s over the 200 MB RepoPlay plays inline'); }
+        if (loaded > MAX_BYTES) { reader.cancel(); throw new Error('Chrome can’t stream it, and it’s over the 200 MB RepoPlay downloads'); }
         const now = performance.now();
         if (now - last > 100) { last = now; send({ state: 'loading', loaded, total }); }
       }
@@ -120,8 +181,7 @@
       for (const c of chunks) { bytes.set(c, at); at += c.byteLength; }
       send({ state: 'ready', kind: info.kind, mime: info.mime, label: info.label, buffer: bytes.buffer }, [bytes.buffer]);
     } catch (e) {
-      // fetch() itself failing means the connection failed or was refused.
-      send({ state: 'error', message: e instanceof TypeError ? 'the download failed; check your connection' : (e && e.message) || 'the download failed' });
+      send({ state: 'error', message: failure(info, e) });
     }
   }
 
@@ -166,12 +226,8 @@
   // Fetches only the first 64 bytes (a range request), and recognises the format from them.
   async function sniffFile(file) {
     try {
-      const res = await fetch(file.rawUrl, { credentials: 'same-origin', headers: { Range: 'bytes=0-63' } });
-      if (!res.ok) return null;
-      const reader = res.body.getReader();
-      const { value } = await reader.read();
-      reader.cancel().catch(() => {});
-      return value ? sniff(value.subarray(0, 64)) : null;
+      const r = await resolve(file);
+      return r.ok && r.head ? sniff(new Uint8Array(r.head)) : null;
     } catch (e) {
       return null;
     }

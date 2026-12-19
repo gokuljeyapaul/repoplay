@@ -14,10 +14,12 @@ Listen to and watch media files in your GitHub repositories without downloading 
 • Links to media files in folders, READMEs, issues and pull requests get a small Play button. Audio plays right there, with pause and stop; video opens below, never on top of anything.
 • Looks like GitHub, in light or dark: play, seek, speed, mute and full screen, and it works from the keyboard.
 • Works with private repositories you can already see. It uses your existing GitHub sign-in, just like GitHub's Raw button.
-• Direct raw.githubusercontent.com links and Git LFS files play too; files with no extension are recognised from their first bytes.
+• Direct raw.githubusercontent.com links, Git LFS files, gists and release downloads play too; files with no extension are recognised from their first bytes.
+• Open a raw audio or video link in a tab and it plays in RepoPlay's player.
+• Big files start at once: they stream as they play.
 • Formats: mp3, wav, ogg, opus, flac, m4a, aac, mp4, webm, mkv, 3gp, mov and more, as far as Chrome can play them.
 
-Private by design: no permissions, no server, no tracking. Files go straight from GitHub to your browser and are played from memory.
+Private by design: no server, no tracking, no storage, and access to GitHub's own hosts only. Files go straight from GitHub to your browser.
 
 Open source: https://github.com/gokuljeyapaul/repoplay
 
@@ -25,7 +27,10 @@ Open source: https://github.com/gokuljeyapaul/repoplay
 
 **Single purpose:** Play audio and video files hosted in GitHub repositories inline on github.com pages.
 
-**Permission justification:** RepoPlay requests no permissions. Its content script runs on https://github.com/* only, to find media files and play them. It downloads those files from GitHub's own hosts (github.com, raw.githubusercontent.com, media.githubusercontent.com) with the user's existing session, as GitHub's Raw button does.
+**Permission justification:**
+
+- *Host permissions* (github.com, raw.githubusercontent.com, media.githubusercontent.com, gist.githubusercontent.com, release-assets.githubusercontent.com, objects.githubusercontent.com): these are GitHub's own file hosts. RepoPlay streams the media file the user pressed Play on from them, follows release downloads to where GitHub stores them, and reads file sizes that these hosts do not expose to web pages. It uses the user's existing GitHub session, as GitHub's Raw button does. The content script runs on github.com and gist.github.com only.
+- *declarativeNetRequestWithHostAccess*: when the user opens a raw audio or video link on raw.githubusercontent.com or media.githubusercontent.com in a tab, one redirect rule shows it in the extension's player page instead of a bare download. The rule matches only those two hosts and media file extensions; RepoPlay never sees browsing history.
 
 **Remote code:** No. All code is in the package.
 

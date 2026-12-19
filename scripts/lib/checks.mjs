@@ -47,6 +47,20 @@ export function pngInfo(buf) {
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), colorType: buf[25], alpha: buf[25] === 4 || buf[25] === 6 };
 }
 
+// The whole of what RepoPlay may ask for. Widening any of this is a deliberate change here, in
+// PRIVACY.md and in the store listing's permission notes.
+export const ALLOWED = {
+  permissions: ['declarativeNetRequestWithHostAccess'], // the raw-link-in-a-tab rule
+  host_permissions: [
+    'https://github.com/*', // release downloads, followed with your sign-in
+    'https://raw.githubusercontent.com/*', 'https://media.githubusercontent.com/*', // raw files, LFS files
+    'https://gist.githubusercontent.com/*', // gist files
+    'https://release-assets.githubusercontent.com/*', 'https://objects.githubusercontent.com/*', // where release downloads lead
+  ],
+  pages: ['https://github.com/*', 'https://gist.github.com/*'], // where the content script runs
+};
+const sameSet = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...b].sort());
+
 // Chrome Web Store package rules RepoPlay must meet.
 // files: list of paths in the zip; read(path) -> Buffer|undefined.
 export function checkPackage(files, read, expectedVersion) {
@@ -61,7 +75,9 @@ export function checkPackage(files, read, expectedVersion) {
   if (expectedVersion && m.version !== expectedVersion) p.push(`version ${m.version} != package.json ${expectedVersion}`);
   if (!m.name || m.name.length > 75) p.push('name must be 1-75 characters');
   if (!m.description || m.description.length > 132) p.push('description must be 1-132 characters');
-  for (const key of ['permissions', 'optional_permissions', 'host_permissions', 'optional_host_permissions'])
+  for (const key of ['permissions', 'host_permissions'])
+    if (!sameSet(m[key], ALLOWED[key])) p.push(`asks for ${key} ${JSON.stringify(m[key] || [])}: RepoPlay may ask for exactly ${ALLOWED[key].join(', ')}`);
+  for (const key of ['optional_permissions', 'optional_host_permissions'])
     if (m[key]?.length) p.push(`asks for ${key}: RepoPlay is meant to need none`);
 
   const icon128 = m.icons?.['128'];
@@ -71,6 +87,7 @@ export function checkPackage(files, read, expectedVersion) {
 
   const named = [
     ...Object.values(m.icons || {}),
+    ...(m.background?.service_worker ? [m.background.service_worker] : []),
     ...(m.content_scripts || []).flatMap((c) => [...(c.js || []), ...(c.css || [])]),
     ...(m.web_accessible_resources || []).flatMap((w) => w.resources),
   ];
@@ -84,7 +101,12 @@ export function checkPackage(files, read, expectedVersion) {
   for (const f of files.filter((f) => /\.(js|html)$/.test(f))) {
     const text = read(f).toString('utf8');
     if (/<script[^>]+src\s*=\s*["']?(https?:)?\/\//i.test(text)) p.push(`${f}: loads a script from the web`);
-    if (/\beval\s*\(|\bnew\s+Function\s*\(|importScripts\s*\(/.test(text)) p.push(`${f}: runs code built from text`);
+    if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(text)) p.push(`${f}: runs code built from text`);
+    // importScripts may load files in the package only.
+    for (const [, args] of text.matchAll(/importScripts\s*\(([^)]*)\)/g)) {
+      const names = [...args.matchAll(/["'`]([^"'`]+)["'`]/g)].map((x) => x[1]);
+      if (!names.length || names.some((n) => !files.includes(n))) p.push(`${f}: imports a script that is not in the package`);
+    }
     if (/\bimport\s*\(\s*["'`]https?:/.test(text)) p.push(`${f}: imports code from the web`);
   }
   return p;

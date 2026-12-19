@@ -1,6 +1,122 @@
-  28 passed (28.1s)
-unit tests: 16 of 16 passed
-browser tests: 28 of 28 passed
+> repoplay@1.0.0 verify
+> npm run check && npm test && npm run e2e && npm run build && npm run demo && npm run store-assets && npm run gate
+> repoplay@1.0.0 check
+> node scripts/check-manifest.mjs
+manifest ok: RepoPlay 1.0.0, 10 files, permissions: declarativeNetRequestWithHostAccess; sites: 6 GitHub hosts
+> repoplay@1.0.0 test
+> node -e "require('fs').mkdirSync('results',{recursive:true})" && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=results/unit.xml "tests/unit/**/*.test.mjs"
+✔ results pass only with tests and no failures, errors or skips (3.178053ms)
+✔ the demo video must exist and be WebM (0.27755ms)
+✔ the real extension meets the store package rules (2.220287ms)
+✔ package rules catch what the store would reject (8.15398ms)
+✔ store images need the right sizes, and no transparency except the icon (0.929934ms)
+✔ the live check must have run fully and passed; on CI nothing may be skipped (0.438609ms)
+✔ a file page for audio gives its raw address, kind and type (3.432834ms)
+✔ video, upper-case extensions, raw links and relative links (0.426857ms)
+✔ branch names with slashes and encoded names keep their path (0.19086ms)
+✔ ignores anything that is not a media file in a GitHub repository (0.507192ms)
+✔ direct raw links keep their address, including a private file's token (0.251071ms)
+✔ Git LFS links on media.githubusercontent.com (0.175391ms)
+✔ Matroska, 3GP and audiobook files (0.227537ms)
+✔ files worth sniffing: no extension, or a generic binary one (0.356557ms)
+✔ recognises formats from their first bytes (1.063497ms)
+✔ does not mistake other files for media (0.459503ms)
+✔ release downloads: github.com/OWNER/REPO/releases/download/TAG/FILE (0.271069ms)
+✔ gists: raw files on gist.githubusercontent.com (0.165649ms)
+✔ repository files keep their plain shape (no "via") (0.091064ms)
+✔ which raw links opened in a tab RepoPlay plays: media files on the raw and LFS hosts only (0.668694ms)
+✔ the player streams only from GitHub's own file hosts, over https (1.385139ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 94.881237
+> repoplay@1.0.0 e2e
+> playwright test
+Running 35 tests using 1 worker
+  ✓   1 tests/e2e/repoplay.spec.mjs:24:1 › plays an audio file from a private repository on its file page (832ms)
+  ✓   2 tests/e2e/repoplay.spec.mjs:34:1 › says why when the file cannot be loaded (not signed in) (376ms)
+  ✓   3 tests/e2e/repoplay.spec.mjs:40:1 › adds a play button beside media links, and plays audio and video inline (886ms)
+  ✓   4 tests/e2e/repoplay.spec.mjs:65:1 › explains a missing file instead of failing silently (540ms)
+  ✓   5 tests/e2e/repoplay.spec.mjs:73:1 › works after GitHub swaps the page without reloading it (664ms)
+  ✓   6 tests/e2e/repoplay.spec.mjs:85:1 › talks to GitHub only (1.2s)
+  ✓   7 tests/e2e/repoplay.spec.mjs:96:1 › control: GitHub's page rules block a plain player, which is why RepoPlay uses its own frame (448ms)
+  ✓   8 tests/e2e/repoplay.spec.mjs:114:1 › its own controls play, pause, change speed, mute and seek (1.3s)
+  ✓   9 tests/e2e/repoplay.spec.mjs:144:1 › works from the keyboard (1.2s)
+  ✓  10 tests/e2e/repoplay.spec.mjs:174:1 › takes its colours from the GitHub theme, light or dark (1.2s)
+  ✓  11 tests/e2e/repoplay.spec.mjs:184:1 › each frame is sized to its player, and video keeps its shape (1.1s)
+  ✓  12 tests/e2e/repoplay.spec.mjs:223:3 › meets contrast and target sizes (light) (1.2s)
+  ✓  13 tests/e2e/repoplay.spec.mjs:223:3 › meets contrast and target sizes (dark) (1.1s)
+  ✓  14 tests/e2e/repoplay.spec.mjs:238:1 › plays Git LFS files, which GitHub serves from another host (971ms)
+  ✓  15 tests/e2e/repoplay.spec.mjs:248:1 › plays direct raw.githubusercontent.com links, and says when one has expired (708ms)
+  ✓  16 tests/e2e/repoplay.spec.mjs:257:1 › plays Matroska video (916ms)
+  ✓  17 tests/e2e/repoplay.spec.mjs:266:1 › recognises a media file with no extension from its first bytes, on its own page (1.7s)
+  ✓  18 tests/e2e/repoplay.spec.mjs:278:1 › turns dark on a dark GitHub page even if GitHub renamed its colour variables (774ms)
+  ✓  19 tests/e2e/repoplay.spec.mjs:288:1 › stays light on a page with no background colour (found on real GitHub without its stylesheet) (777ms)
+  ✓  20 tests/e2e/repoplay.spec.mjs:295:1 › a video player goes below the rest of the line, not in the middle of it (529ms)
+  ✓  21 tests/e2e/repoplay.spec.mjs:304:1 › the file page player sits below GitHub's file header, with nothing over its Play button (746ms)
+  ✓  22 tests/e2e/repoplay.spec.mjs:326:1 › in a folder list, Play turns into pause and stop controls in the same row, covering nothing (1.7s)
+  ✓  23 tests/e2e/repoplay.spec.mjs:355:1 › in a folder list, a video opens in a row of its own below its file (1.0s)
+  ✓  24 tests/e2e/repoplay.spec.mjs:370:1 › only one thing plays at a time (734ms)
+  ✓  25 tests/e2e/repoplay.spec.mjs:382:1 › in a README, audio plays in place on the link's line; video opens below the line (553ms)
+  ✓  26 tests/e2e/repoplay.spec.mjs:394:1 › when the sound ends, the control turns back into the Play button; its stop button is red (1.4s)
+  ✓  27 tests/e2e/repoplay.spec.mjs:408:1 › a video from a link starts at once, has a red stop that closes it, and closes itself at the end (2.2s)
+  ✓  28 tests/e2e/repoplay.spec.mjs:431:1 › the player on a file's own page waits for play and has no stop (1.4s)
+  ✓  29 tests/e2e/repoplay.spec.mjs:442:1 › streams a file as it plays instead of downloading it all first (1.8s)
+  ✓  30 tests/e2e/repoplay.spec.mjs:459:1 › falls back to downloading a file when its stream is refused (1.7s)
+  ✓  31 tests/e2e/repoplay.spec.mjs:469:1 › a raw media link opened in its own tab plays in RepoPlay's player, with a way to the original (641ms)
+  ✓  32 tests/e2e/repoplay.spec.mjs:492:1 › does not take over raw links that are not media (426ms)
+  ✓  33 tests/e2e/repoplay.spec.mjs:498:1 › plays media files linked from a gist (1.4s)
+  ✓  34 tests/e2e/repoplay.spec.mjs:506:1 › plays audio and video attached to a private repository's release (2.0s)
+  ✓  35 tests/e2e/repoplay.spec.mjs:519:1 › if a stream breaks partway, it gets a fresh address from GitHub and carries on where it was (1.7s)
+  35 passed (38.8s)
+> repoplay@1.0.0 build
+> node scripts/build.mjs
+  adding: lib.js (deflated 65%)
+  adding: player.html (deflated 68%)
+  adding: mini.html (deflated 61%)
+  adding: mini.css (deflated 58%)
+  adding: content.js (deflated 64%)
+  adding: content.css (deflated 60%)
+  adding: manifest.json (deflated 63%)
+  adding: icons/ (stored 0%)
+  adding: icons/32.png (stored 0%)
+  adding: icons/16.png (stored 0%)
+  adding: icons/128.png (stored 0%)
+  adding: icons/48.png (stored 0%)
+  adding: theme.css (deflated 63%)
+  adding: mini.js (deflated 62%)
+  adding: player.css (deflated 68%)
+  adding: background.js (deflated 56%)
+  adding: player.js (deflated 64%)
+built /home/user/repoplay/dist/repoplay-1.0.0.zip
+> repoplay@1.0.0 demo
+> node demo/record.mjs
+[0.0s] Signed out, a private file looks like it does not exist. RepoPlay adds nothing.
+[3.1s] Signed in, an audio file in a private repository gets a player above it.
+[8.1s] In a README, links to audio and video get a Play button.
+[11.2s] Press Play next to tone.wav: it plays right there, and the button becomes pause, stop and time.
+[15.0s] A video opens below its line, sized to the video. Starting it pauses tone.wav: one at a time.
+[19.8s] A file that is not there says so, instead of failing silently.
+[23.4s] Stop (the square) closes a control; the Close button closes a video.
+[26.6s] Git LFS files and direct raw links play too.
+[31.1s] In a folder: audio plays in its own row, and a video opens in a row of its own below. Nothing is covered.
+[36.7s] A file with no extension: RepoPlay looks at its first bytes, and plays it if it is media.
+[41.1s] In GitHub’s dark theme, the player turns dark too.
+[46.0s] End of demo. RepoPlay 1.0.0.
+saved demo-output/repoplay-demo.webm and demo-output/demo-steps.md
+> repoplay@1.0.0 store-assets
+> node store/make-assets.mjs
+store images for 1.0.0 in dist/store
+> repoplay@1.0.0 gate
+> node scripts/check-release.mjs --results results --demo demo-output --zip dist/repoplay-$npm_package_version.zip --store dist/store
+unit tests: 21 of 21 passed
+browser tests: 35 of 35 passed
 demo video: 3.6 MB
+package: 16 files, Chrome Web Store rules checked
+store images: sizes and formats checked
 release gate passed for 1.0.0
 exit 0

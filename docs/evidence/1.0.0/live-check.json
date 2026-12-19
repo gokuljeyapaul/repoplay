@@ -1,7 +1,7 @@
 {
   "repo": "gokuljeyapaul/repoplay",
   "ref": "main",
-  "at": "2026-12-19T13:00:47.782Z",
+  "at": "2026-12-19T13:35:41.682Z",
   "ci": false,
   "results": [
     {
@@ -27,7 +27,7 @@
     {
       "name": "plays showcase.webm inline",
       "ok": true,
-      "note": "WEBM · 765 KB, sound peak 0.553, picture moving (32.5)"
+      "note": "WEBM · 765 KB, sound peak 0.552, picture moving (32.5)"
     },
     {
       "name": "plays showcase.mp4 inline",
@@ -64,6 +64,11 @@
       "note": "1264×66, 58px below the file's header, Play button clear"
     },
     {
+      "name": "file page: the player streams from GitHub's raw host and shows the file's real size",
+      "ok": true,
+      "note": "raw.githubusercontent.com, MP3 · 95 KB"
+    },
+    {
       "name": "theme: the player takes GitHub's own colours",
       "ok": true,
       "note": "not checked: GitHub's stylesheet did not load on this machine"
@@ -72,6 +77,21 @@
       "name": "file page: a file with no extension is recognised from its first bytes",
       "ok": true,
       "note": "MP3 · 95 KB"
+    },
+    {
+      "name": "a raw media link opened in its own tab plays in RepoPlay's player",
+      "ok": true,
+      "note": "melody.mp3 · RepoPlay, MP3 · 95 KB, sound peak 0.457"
+    }
+  ],
+  "not_run": [
+    {
+      "name": "plays a file attached to a release",
+      "why": "no published release yet"
+    },
+    {
+      "name": "plays a file linked from a gist",
+      "why": "needs a public gist with a media file; checked against a stand-in only"
     }
   ]
 }

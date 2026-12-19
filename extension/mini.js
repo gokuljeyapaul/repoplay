@@ -1,14 +1,18 @@
 /* RepoPlay's inline control. Runs in the extension's own frame, in place of a Play button.
- * Like the player, it accepts messages only from github.com carrying the one-time code in its
- * own address, and plays the file's bytes from memory. It starts playing as soon as the file is
- * in, since pressing Play is what opened it. */
+ * Like the player, it accepts messages only from the GitHub page it is in carrying the one-time
+ * code in its own address, and streams the file from the GitHub address the page found (or plays
+ * the bytes the page downloaded, if Chrome cannot stream it). It starts playing at once, since
+ * pressing Play is what opened it. */
 (() => {
   'use strict';
+  const { allowedSource } = globalThis.RepoPlay;
   const nonce = location.hash.slice(1);
+  const PARENTS = ['https://github.com', 'https://gist.github.com'];
+  const parentOrigin = location.ancestorOrigins && PARENTS.includes(location.ancestorOrigins[0]) ? location.ancestorOrigins[0] : null;
   const $ = (id) => document.getElementById(id);
   const pill = $('pill'), toggleBtn = $('toggle'), stopBtn = $('stop'), time = $('time'), status = $('status'), fill = $('fill');
   const THEME_KEYS = ['bg', 'surface', 'fg', 'muted', 'border', 'track', 'accent', 'on-accent', 'progress', 'danger', 'focus', 'hover'];
-  let media = null, url = null, name = '', held = false;
+  let media = null, url = null, name = '', held = false, streaming = false, metaLoaded = false, label = '', size = 0;
 
   const fmtTime = (s, tenths) => {
     if (!isFinite(s)) return '0:00';
@@ -19,7 +23,7 @@
   };
   const fmtSize = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
-  const post = (msg) => window.parent.postMessage(Object.assign({ type: 'repoplay-frame', nonce }, msg), 'https://github.com');
+  const post = (msg) => parentOrigin && window.parent.postMessage(Object.assign({ type: 'repoplay-frame', nonce }, msg), parentOrigin);
   // The page sizes this frame to the control, which grows a little for long files.
   new ResizeObserver(() => post({ width: Math.ceil(pill.getBoundingClientRect().width) })).observe(pill);
 
@@ -61,14 +65,34 @@
     post({ action: 'stop' });
   }
 
-  function start(d) {
-    url = URL.createObjectURL(new Blob([d.buffer], { type: d.mime }));
+  // Gives the control its file: a GitHub address to stream from, or downloaded bytes. A second
+  // call swaps the source (a fresh address, or the downloaded fallback) and carries on.
+  function setSource(d) {
+    const resume = media && metaLoaded ? { at: media.currentTime, playing: !media.paused } : null;
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    streaming = typeof d.src === 'string';
+    size = streaming ? Number(d.total) || 0 : d.buffer.byteLength;
+    const first = !media;
+    if (first) create(d);
+    if (resume) {
+      media.addEventListener('loadedmetadata', () => {
+        media.currentTime = resume.at;
+        if (resume.playing) media.play().catch(() => {});
+      }, { once: true });
+    }
+    metaLoaded = false;
+    media.src = streaming ? d.src : (url = URL.createObjectURL(new Blob([d.buffer], { type: d.mime })));
+    // Pressing Play opened this control, so play. If Chrome holds it back, the button shows Play.
+    if (first || !resume) media.play().catch(() => { held = true; if (pill.dataset.state === 'ready') showTime(); });
+  }
+
+  function create(d) {
     media = document.createElement('audio');
     media.preload = 'auto';
     media.hidden = true;
     media.setAttribute('aria-label', name);
-    const label = typeof d.label === 'string' && /^[A-Z0-9]{2,5}$/.test(d.label) ? d.label : (name.split('.').pop() || 'audio').toUpperCase();
-    media.addEventListener('loadedmetadata', () => { setState('ready', ''); showTime(); showPlaying(); });
+    label = typeof d.label === 'string' && /^[A-Z0-9]{2,5}$/.test(d.label) ? d.label : (name.split('.').pop() || 'audio').toUpperCase();
+    media.addEventListener('loadedmetadata', () => { metaLoaded = true; setState('ready', ''); showTime(); showPlaying(); });
     media.addEventListener('timeupdate', showTime);
     media.addEventListener('durationchange', showTime);
     media.addEventListener('play', () => { held = false; showPlaying(); post({ action: 'playing' }); });
@@ -76,14 +100,14 @@
     // Played to the end: turn back into the Play button.
     media.addEventListener('ended', () => post({ action: 'stop', ended: true }));
     media.addEventListener('error', () => {
-      const why = `Chrome can’t play this ${label} file (${fmtSize(d.buffer.byteLength)}). Use GitHub’s Raw button to download it.`;
+      // A stream that never started: ask the page for the bytes instead. One that broke partway:
+      // ask for a fresh address. Either way the page answers with a new source, or an error.
+      if (streaming) { setState('loading', 'Loading…', `Loading ${name}`); return post({ action: metaLoaded ? 'refresh' : 'fallback' }); }
+      const why = `Chrome can’t play this ${label} file${size ? ` (${fmtSize(size)})` : ''}. Use GitHub’s Raw button to download it.`;
       pill.title = why;
       setState('error', 'Can’t play', why);
     });
-    media.src = url;
     pill.append(media);
-    // Pressing Play opened this control, so play. If Chrome holds it back, the button shows Play.
-    media.play().catch(() => { held = true; if (pill.dataset.state === 'ready') showTime(); });
   }
 
   toggleBtn.addEventListener('click', toggle);
@@ -103,7 +127,7 @@
   window.addEventListener('focus', () => { if (document.activeElement === document.body) (toggleBtn.disabled ? stopBtn : toggleBtn).focus(); });
 
   window.addEventListener('message', (e) => {
-    if (e.origin !== 'https://github.com') return;
+    if (!parentOrigin || e.origin !== parentOrigin) return;
     const d = e.data;
     if (!d || d.type !== 'repoplay' || !nonce || d.nonce !== nonce) return;
     if (d.command === 'pause') { if (media) media.pause(); return; }
@@ -121,7 +145,7 @@
       fill.style.width = '0';
       return setState('error', 'Can’t load', why);
     }
-    if (d.state === 'ready' && d.buffer instanceof ArrayBuffer && !media) { fill.style.width = '0'; start(d); }
+    if (d.state === 'ready' && (d.buffer instanceof ArrayBuffer || (typeof d.src === 'string' && allowedSource(d.src)))) { fill.style.width = '0'; setSource(d); }
   });
   window.addEventListener('pagehide', () => { if (url) URL.revokeObjectURL(url); });
 })();

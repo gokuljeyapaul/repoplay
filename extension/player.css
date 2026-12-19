@@ -112,3 +112,14 @@ input[type=range]:focus-visible { outline-offset: 0; border-radius: 4px; }
   * { transition: none !important; }
   .spinner { animation-duration: 2.4s; }
 }
+
+/* Opened on its own, for a raw media link in a tab: the card, centred on GitHub's page colour. */
+.watch body { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--rp-bg); }
+.watch .card { width: min(880px, 100%); }
+.original {
+  width: auto; padding: 0 10px; font-size: 12px; font-weight: 500; line-height: 32px; white-space: nowrap;
+  color: var(--rp-fg); text-decoration: none; border: 1px solid var(--rp-border); border-radius: 6px;
+}
+.original:hover { background: var(--rp-hover); }
+.original[hidden] { display: none; }
+[data-state="error"] .original:not([hidden]) { display: inline-block; }

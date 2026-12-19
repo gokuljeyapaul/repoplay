@@ -9,10 +9,25 @@
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
+  "permissions": [
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://github.com/*",
+    "https://raw.githubusercontent.com/*",
+    "https://media.githubusercontent.com/*",
+    "https://gist.githubusercontent.com/*",
+    "https://release-assets.githubusercontent.com/*",
+    "https://objects.githubusercontent.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
       "matches": [
-        "https://github.com/*"
+        "https://github.com/*",
+        "https://gist.github.com/*"
       ],
       "js": [
         "lib.js",
@@ -31,7 +46,8 @@
         "mini.html"
       ],
       "matches": [
-        "https://github.com/*"
+        "https://github.com/*",
+        "https://gist.github.com/*"
       ]
     }
   ],

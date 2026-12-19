@@ -5,8 +5,14 @@
  *   which block players and frames from other hosts;
  * - files in the "private" repository need a sign-in cookie;
  * - /raw/ addresses redirect to raw.githubusercontent.com with a one-time token;
- * - raw files are served as text/plain with nosniff and access-control-allow-origin: *, and
- *   answer byte-range requests, like the real raw host;
+ * - raw files are served with their media type (as the real raw host now does; MP4 and files with
+ *   no extension as application/octet-stream), nosniff and access-control-allow-origin: *, and
+ *   answer byte-range requests. For one file the host refuses requests from a media player (a
+ *   stand-in for any stream Chrome cannot open): RepoPlay must fall back to downloading it;
+ * - release downloads redirect to release-assets.githubusercontent.com, which sends no
+ *   access-control-allow-origin (checked against the real host);
+ * - gist.github.com pages link to raw files on gist.githubusercontent.com, here without
+ *   access-control-allow-origin (the worst case; the real host could not be checked from here);
  * - files stored with Git LFS redirect to media.githubusercontent.com instead, which also allows
  *   any origin (checked against the real host: it sends access-control-allow-origin: *).
  */
@@ -27,9 +33,29 @@ const CSP = [
 ].join('; ');
 const FILES = {
   'audio/hello.mp3': 'hello.mp3', 'audio/tone.wav': 'tone.wav', 'video/clip.webm': 'clip.webm', 'video/showcase.webm': 'showcase.webm',
-  'video/clip.mkv': 'clip.mkv', 'media/clip.mkv': 'clip.mkv', 'media/clip.webm': 'clip.webm', 'media/hello.mp3': 'hello.mp3', 'media/tone.wav': 'tone.wav', 'media/showcase.webm': 'showcase.webm', 'media/interview.mp3': 'hello.mp3', 'audio/recording': 'hello.mp3', 'audio/lfs-take.mp3': 'hello.mp3', 'docs/data.bin': '../../package.json',
+  'video/clip.mkv': 'clip.mkv', 'media/clip.mkv': 'clip.mkv', 'media/clip.webm': 'clip.webm', 'media/hello.mp3': 'hello.mp3', 'media/tone.wav': 'tone.wav', 'media/showcase.webm': 'showcase.webm', 'media/interview.mp3': 'hello.mp3', 'audio/recording': 'hello.mp3', 'audio/lfs-take.mp3': 'hello.mp3', 'docs/data.bin': '../../package.json', 'audio/nostream.wav': 'tone.wav',
 };
 const LFS = new Set(['audio/lfs-take.mp3']); // served from media.githubusercontent.com
+const NOSTREAM = new Set(['audio/nostream.wav']); // the raw host refuses to stream this one
+const RELEASES = { 'v1/take.mp3': 'hello.mp3', 'v1/demo.webm': 'clip.webm' };
+const GISTS = { 'song.mp3': 'hello.mp3' };
+// The hosts the tests map to this server.
+export const HOSTS = ['github.com', 'raw.githubusercontent.com', 'media.githubusercontent.com', 'release-assets.githubusercontent.com',
+  'gist.github.com', 'gist.githubusercontent.com'];
+// Content types as GitHub's raw host sends them.
+const TYPES = { mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'video/webm', mkv: 'video/matroska', m4a: 'audio/mp4', ogg: 'audio/ogg' };
+const typeOf = (path) => TYPES[(path.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+// Sends a file, answering byte-range requests.
+function sendFile(req, res, body, headers) {
+  const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  if (range) {
+    const start = Number(range[1]), end = Math.min(body.length - 1, range[2] ? Number(range[2]) : body.length - 1);
+    res.writeHead(206, { ...headers, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}`, 'content-length': end - start + 1 });
+    return res.end(body.subarray(start, end + 1));
+  }
+  res.writeHead(200, { ...headers, 'accept-ranges': 'bytes', 'content-length': body.length });
+  return res.end(body);
+}
 const TOKEN = 'T0KEN';
 
 // Colour variables named like GitHub's own (RepoPlay reads these to match the theme).
@@ -90,7 +116,7 @@ function cert(dir) {
   const key = join(dir, 'key.pem'), crt = join(dir, 'cert.pem');
   if (!existsSync(crt)) {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-days', '2',
-      '-subj', '/CN=github.com', '-addext', 'subjectAltName=DNS:github.com,DNS:raw.githubusercontent.com,DNS:media.githubusercontent.com'], { stdio: 'ignore' });
+      '-subj', '/CN=github.com', '-addext', 'subjectAltName=' + HOSTS.map((h) => 'DNS:' + h).join(',')], { stdio: 'ignore' });
   }
   return { key: readFileSync(key), cert: readFileSync(crt) };
 }
@@ -109,22 +135,41 @@ export function startMock(port, certDir) {
       const path = m && m[1];
       const ok = path && FILES[path] && url.searchParams.get('token') === TOKEN && LFS.has(path) === (host === 'media.githubusercontent.com');
       if (!ok) { res.writeHead(404, { 'access-control-allow-origin': '*' }); return res.end('404: Not Found'); }
-      const body = readFileSync(join(FIX, FILES[path]));
-      const headers = { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*',
-        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'accept-ranges': 'bytes' };
-      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
-      if (range) {
-        const start = Number(range[1]), end = Math.min(body.length - 1, range[2] ? Number(range[2]) : body.length - 1);
-        res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${body.length}`, 'content-length': end - start + 1 });
-        return res.end(body.subarray(start, end + 1));
-      }
-      res.writeHead(200, headers);
-      return res.end(body);
+      if (NOSTREAM.has(path) && /^(audio|video)$/.test(req.headers['sec-fetch-dest'] || '')) { res.writeHead(403); return res.end('no'); }
+      return sendFile(req, res, readFileSync(join(FIX, FILES[path])), { 'content-type': typeOf(path), 'x-content-type-options': 'nosniff',
+        'access-control-allow-origin': '*', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" });
+    }
+    // Release files: a signed address, no access-control-allow-origin.
+    if (host === 'release-assets.githubusercontent.com') {
+      const m = /^\/github-production-release-asset\/(.+)$/.exec(url.pathname);
+      if (!m || !RELEASES[m[1]] || url.searchParams.get('sig') !== 'OK') { res.writeHead(403); return res.end('expired'); }
+      return sendFile(req, res, readFileSync(join(FIX, RELEASES[m[1]])), { 'content-type': 'application/octet-stream', 'x-content-type-options': 'nosniff',
+        'content-disposition': 'attachment' });
+    }
+    // Gist raw files: public, and (worst case) no access-control-allow-origin.
+    if (host === 'gist.githubusercontent.com') {
+      const m = /^\/me\/0123abcd\/raw\/(?:[0-9a-f]+\/)?(.+)$/.exec(url.pathname);
+      if (!m || !GISTS[m[1]]) { res.writeHead(404); return res.end('404'); }
+      return sendFile(req, res, readFileSync(join(FIX, GISTS[m[1]])), { 'content-type': typeOf(m[1]), 'x-content-type-options': 'nosniff' });
+    }
+    if (host === 'gist.github.com') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP });
+      return res.end(page('song.mp3', `<p>A gist with a recording: <a id="g-song" href="https://gist.githubusercontent.com/me/0123abcd/raw/9f8e7d/song.mp3">Raw</a> song.mp3</p>`));
     }
     if (host !== 'github.com') { res.writeHead(404); return res.end(); }
     if (url.pathname === '/login') { res.writeHead(200, { 'set-cookie': 'user_session=ok; Path=/; Secure; HttpOnly; SameSite=Lax', 'content-type': 'text/html' }); return res.end('signed in'); }
     // Like GitHub, a private repository looks like it does not exist unless you are signed in.
     if (!signedIn) { res.writeHead(404, { 'content-type': 'text/html', 'content-security-policy': CSP }); return res.end(NOT_FOUND); }
+    const rel = /^\/me\/private\/releases\/download\/(.+)$/.exec(url.pathname);
+    if (rel) {
+      if (!RELEASES[rel[1]]) { res.writeHead(404); return res.end('Not Found'); }
+      res.writeHead(302, { location: `https://release-assets.githubusercontent.com/github-production-release-asset/${rel[1]}?sig=OK` });
+      return res.end();
+    }
+    if (url.pathname === '/me/private/releases') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP });
+      return res.end(page('Releases', `<h2>v1</h2><ul><li><a id="r-mp3" href="/me/private/releases/download/v1/take.mp3">take.mp3</a></li><li><a id="r-webm" href="/me/private/releases/download/v1/demo.webm">demo.webm</a></li></ul>`));
+    }
     const raw = /^\/me\/private\/raw\/main\/(.+)$/.exec(url.pathname);
     if (raw) {
       const to = LFS.has(raw[1]) ? `https://media.githubusercontent.com/media/me/private/main/${raw[1]}` : `https://raw.githubusercontent.com/me/private/main/${raw[1]}`;

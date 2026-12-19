@@ -100,3 +100,68 @@ test('does not mistake other files for media', () => {
   for (const b of [bytes('# Title\nSome text'), bytes('FORM', [0, 0, 0, 0], 'AIFF'), bytes([0x89], 'PNG'), bytes('PK', [3, 4]), new Uint8Array(3), bytes('RIFF', [0, 0, 0, 0], 'AVI ')])
     assert.equal(sniff(b), null);
 });
+
+// ---- Release downloads, gists, raw links opened in a tab, and where the player may stream from ----
+const lib = createRequire(import.meta.url)('../../extension/lib.js');
+
+test('release downloads: github.com/OWNER/REPO/releases/download/TAG/FILE', () => {
+  const m = lib.mediaInfo('https://github.com/me/r/releases/download/v1.2/take%201.mp4');
+  assert.equal(m.via, 'release');
+  assert.equal(m.name, 'take 1.mp4');
+  assert.equal(m.kind, 'video');
+  assert.equal(m.rawUrl, 'https://github.com/me/r/releases/download/v1.2/take%201.mp4');
+  assert.equal(lib.mediaInfo('/me/r/releases/download/v1/a.wav', 'https://github.com/me/r/releases').via, 'release');
+  assert.equal(lib.mediaInfo('https://github.com/me/r/releases/tag/v1'), null);
+  assert.equal(lib.mediaInfo('https://github.com/me/r/releases/download/v1/notes.txt'), null);
+});
+
+test('gists: raw files on gist.githubusercontent.com', () => {
+  const m = lib.mediaInfo('https://gist.githubusercontent.com/me/0123abcd/raw/9f8e7d/song.ogg');
+  assert.equal(m.via, 'gist');
+  assert.equal(m.owner, 'me');
+  assert.equal(m.name, 'song.ogg');
+  assert.equal(m.rawUrl, 'https://gist.githubusercontent.com/me/0123abcd/raw/9f8e7d/song.ogg');
+  assert.equal(lib.mediaInfo('https://gist.githubusercontent.com/me/0123abcd/raw/song.ogg').name, 'song.ogg');
+  assert.equal(lib.mediaInfo('https://gist.githubusercontent.com/me/0123abcd/song.ogg'), null);
+});
+
+test('repository files keep their plain shape (no "via")', () => {
+  assert.equal('via' in lib.mediaInfo('https://github.com/me/r/blob/main/a.mp3'), false);
+});
+
+test('which raw links opened in a tab RepoPlay plays: media files on the raw and LFS hosts only', () => {
+  const re = new RegExp(lib.RAW_TAB_REGEX, 'i');
+  for (const u of [
+    'https://raw.githubusercontent.com/me/r/main/a/song.mp3',
+    'https://raw.githubusercontent.com/me/r/main/a/clip.MP4?token=ABC',
+    'https://media.githubusercontent.com/media/me/r/main/take.wav?token=x',
+    'https://raw.githubusercontent.com/me/r/refs/heads/main/v.webm#t=3',
+  ]) assert.ok(re.test(u), u);
+  for (const u of [
+    'https://raw.githubusercontent.com/me/r/main/README.md',
+    'https://raw.githubusercontent.com/me/r/main/mp3',
+    'https://raw.githubusercontent.com/me/r/main/song.mp3.txt',
+    'https://github.com/me/r/raw/main/song.mp3',
+    'https://example.com/raw.githubusercontent.com/song.mp3',
+    'https://raw.githubusercontent.com/me/r/main/x.php?f=song.mp3',
+  ]) assert.ok(!re.test(u), u);
+});
+
+test('the player streams only from GitHub\'s own file hosts, over https', () => {
+  for (const u of [
+    'https://raw.githubusercontent.com/me/r/main/a.mp3?token=x',
+    'https://media.githubusercontent.com/media/me/r/main/a.mp3',
+    'https://gist.githubusercontent.com/me/1/raw/a.mp3',
+    'https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sig=x',
+    'https://objects.githubusercontent.com/github-production-release-asset-2e65be/1/2?X=y',
+    'https://github.com/me/r/raw/main/a.mp3',
+  ]) assert.equal(lib.allowedSource(u), true, u);
+  for (const u of [
+    'http://raw.githubusercontent.com/me/r/main/a.mp3',
+    'https://evil.example/raw.githubusercontent.com/a.mp3',
+    'https://raw.githubusercontent.com.evil.example/a.mp3',
+    'javascript:alert(1)',
+    'blob:https://github.com/1234',
+    'not a url',
+  ]) assert.equal(lib.allowedSource(u), false, u);
+});

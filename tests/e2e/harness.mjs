@@ -4,17 +4,17 @@ import { chromium } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startMock } from './mock-github.mjs';
+import { startMock, HOSTS } from './mock-github.mjs';
 
 export const EXT = new URL('../../extension/', import.meta.url).pathname;
 
 export async function launch(port, options = {}) {
-  const mock = await startMock(port, join(tmpdir(), 'repoplay-cert-2'));
+  const mock = await startMock(port, join(tmpdir(), 'repoplay-cert-3'));
   const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'repoplay-')), {
     channel: 'chromium',
     args: [
       `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,
-      `--host-rules=MAP github.com 127.0.0.1:${port}, MAP raw.githubusercontent.com 127.0.0.1:${port}, MAP media.githubusercontent.com 127.0.0.1:${port}`,
+      `--host-rules=${HOSTS.map((h) => `MAP ${h} 127.0.0.1:${port}`).join(', ')}`,
       '--ignore-certificate-errors', '--no-proxy-server',
       // Chrome's default rule for sound. (Automated Chromium still lets sound start without a
       // click, so the tests cannot prove that rule; see docs/evidence/1.0.0/summary.json.)

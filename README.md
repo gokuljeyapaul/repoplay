@@ -3,7 +3,9 @@
 A Chrome extension that plays audio and video files from your GitHub repositories, private ones included, right on the page. No download, no server, no sign-in of its own.
 
 - **On a file page** (`github.com/you/repo/blob/main/song.mp3`), a player appears above the file.
-- **Next to links** to media files in folders, READMEs, issues and pull requests, a small **Play** button. For audio, the button turns into pause, a red stop and the time, right where it was; it turns back into Play when the sound ends or you press stop. A video opens below its line, or in a row of its own below its file in a folder, so it never covers anything; it starts at once, has the same red stop, and closes when it ends. One thing plays at a time. That includes direct `raw.githubusercontent.com` links and Git LFS files.
+- **Next to links** to media files in folders, READMEs, issues and pull requests, a small **Play** button. For audio, the button turns into pause, a red stop and the time, right where it was; it turns back into Play when the sound ends or you press stop. A video opens below its line, or in a row of its own below its file in a folder, so it never covers anything; it starts at once, has the same red stop, and closes when it ends. One thing plays at a time. That includes direct `raw.githubusercontent.com` links, Git LFS files, gists and files attached to releases.
+- **A raw audio or video link opened in its own tab** plays in RepoPlay's player, with a link to open the original file.
+- **Files of any size** start at once: the player streams them from GitHub as they play.
 - **Files with no extension** (or a generic one like `.bin`) are recognised from their first bytes when you open them.
 - **It looks like GitHub**, light or dark: it takes its colours from your GitHub theme. Play and pause, seek, speed (1×, 1.5×, 2×, 0.75×), mute and full screen; keyboard too (Space or K, arrows, M).
 
@@ -32,9 +34,11 @@ When Chrome can't play a file, the player says so and points you to GitHub's Raw
 | ✅ File pages, READMEs, file lists, issues, pull requests, comments | Links to `/blob/` and `/raw/` addresses |
 | ✅ Direct `raw.githubusercontent.com` links | Including private links with a `?token=`; an expired one says so |
 | ✅ Git LFS files | GitHub serves these from `media.githubusercontent.com`, which RepoPlay handles |
-| ❌ A raw media link opened on its own in a tab | Chrome downloads it before any extension can step in |
-| ❌ Gists, release downloads, GitHub Enterprise on a company domain | Different addresses from repository files; not handled |
-| ❌ Files over 200 MB | Use GitHub's Raw button |
+| ✅ A raw media link opened on its own in a tab | `raw.githubusercontent.com` and `media.githubusercontent.com` links to audio or video open in RepoPlay's player; **Open the original** gets you the file itself |
+| ✅ Files attached to releases | `github.com/…/releases/download/…` links, private repositories included |
+| ✅ Gists | Play buttons beside links to gist files with a media extension |
+| ✅ Big files | Streamed as they play, so size doesn't matter. If Chrome can't stream one, RepoPlay downloads it instead, up to 200 MB |
+| ❌ GitHub Enterprise on a company domain | Different addresses; not handled |
 
 ## Install
 
@@ -49,15 +53,23 @@ Or load it yourself:
 
 ## How it works
 
-1. A content script runs only on `https://github.com/*`.
-2. When it sees a media file, it fetches the file the same way GitHub's own **Raw** button does: from `github.com/OWNER/REPO/raw/REF/PATH`, with your existing GitHub session. GitHub answers with a short-lived link to `raw.githubusercontent.com`, or `media.githubusercontent.com` for Git LFS files. Direct raw links are fetched as they are.
-3. GitHub's page security rules don't allow pages to play media from those hosts. So the bytes are handed to a small player page that is part of the extension, shown in a frame. It plays them from memory, in colours taken from your GitHub theme.
+1. A content script runs only on `https://github.com/*` and `https://gist.github.com/*`.
+2. When you press Play, it asks for the file the same way GitHub's own **Raw** button does: from `github.com/OWNER/REPO/raw/REF/PATH`, with your existing GitHub session, but only its first 64 bytes. GitHub answers with a short-lived link to `raw.githubusercontent.com`, or `media.githubusercontent.com` for Git LFS files.
+3. GitHub's page security rules don't allow pages to play media from those hosts. So that link goes to a small player page that is part of the extension, shown in a frame, which streams the file from GitHub as it plays, in colours taken from your GitHub theme. If Chrome can't stream a file, the content script downloads it (up to 200 MB) and hands the player the bytes instead. If a stream breaks partway (the short-lived link expired), the player gets a fresh link and carries on where it was.
+4. Release files and gist files come from hosts that don't let a GitHub page read them, so for those, the extension's background worker asks GitHub where the file is (again only its first 64 bytes, with your session for private releases).
+5. A raw audio or video link opened in a tab is sent to the same player page, full size, by a browser rule (declarativeNetRequest) limited to GitHub's two raw-file hosts. **Open the original** adds `?repoplay=original`, which the rule lets through.
 
-Nothing is stored, and nothing is sent anywhere except to GitHub's own hosts: `github.com`, `raw.githubusercontent.com` and `media.githubusercontent.com`.
+Nothing is stored, and nothing is sent anywhere except to GitHub's own hosts: `github.com`, `gist.github.com`, `raw.githubusercontent.com`, `media.githubusercontent.com`, `gist.githubusercontent.com`, and `release-assets.githubusercontent.com` or `objects.githubusercontent.com` for release files.
 
 ## Permissions
 
-RepoPlay asks for **no permissions**. It has no background script, no storage, and no access to other sites. `npm run check` fails the build if any of that changes.
+| Permission | Why |
+|---|---|
+| Runs on `github.com` and `gist.github.com` | To add Play buttons and players to GitHub pages |
+| Access to GitHub's file hosts: `github.com`, `raw.githubusercontent.com`, `media.githubusercontent.com`, `gist.githubusercontent.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com` | To stream files from them, follow release downloads, and read file sizes that GitHub doesn't let pages read |
+| `declarativeNetRequestWithHostAccess` | To open raw audio and video links in RepoPlay's player instead of downloading them; it acts only on the hosts above |
+
+No storage, no access to any other site, no data sent anywhere. `npm run check` fails the build if the manifest asks for anything beyond this list.
 
 ## Privacy
 
@@ -67,6 +79,8 @@ RepoPlay collects nothing. See [PRIVACY.md](PRIVACY.md).
 
 - **GitHub changes.** RepoPlay relies on GitHub's page layout, its Raw links and its colour variables. A live check runs RepoPlay on real github.com before every release (see Releasing), so a change on GitHub's side shows up there first.
 - **Git LFS** is checked against a stand-in that copies GitHub's documented behaviour and the real `media.githubusercontent.com` headers, not yet against a real LFS file.
+- **Gists and release files** are checked against a stand-in. The release stand-in copies the real release host's headers (no access for pages, so RepoPlay asks through its background worker). Gist hosts couldn't be checked, so the stand-in assumes the worst. The live check plays a release file once this repository has a published release with one.
+- **Autoplay**: Chrome can hold back sound until a click in the player; the player then shows Play (inline: "Press ▶ to play"). Automated Chrome always allows sound, so the tests can't check this.
 
 ## Develop
 
@@ -78,7 +92,7 @@ npm run verify   # everything below, in order
 
 | Command | What it does |
 |---|---|
-| `npm run check` | Manifest: no permissions, every file present, version matches `package.json` |
+| `npm run check` | Manifest: exactly the permissions and sites listed above, every file present, version matches `package.json` |
 | `npm test` | Unit tests (JUnit report in `results/unit.xml`) |
 | `npm run e2e` | Browser tests: the real extension in Chromium (report in `results/e2e.xml`) |
 | `npm run build` | The Web Store zip, `dist/repoplay-<version>.zip` |

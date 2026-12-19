@@ -1,35 +1,51 @@
 {
- "version": "1.0.0",
- "red": {
-  "unit": "5 new tests failed on their assertions (placeholder functions), exit 1",
-  "e2e": "3 new tests failed (expired-link message, sniffing, dark fallback), exit 1",
-  "e2e_header": "file page player under GitHub's header bar: frame top 93 < bar bottom 127 + 8, exit 1 (red-header-overlap.log)",
-  "e2e_inline_controls": "4 new browser tests (folder list audio in place, folder list video row, one at a time, README audio in place) failed on their assertions, exit 1 (red-inline-controls.log)",
-  "e2e_video_link": "video from a link did not start without a second click (currentTime 0), exit 1 (red-video-link.log)"
- },
- "green": {
-  "unit": "16 of 16",
-  "browser": "28 of 28",
-  "verify_exit": 0
- },
- "live_github_com": {
-  "checks": "13 of 13",
-  "where": "this development machine, through a proxy that blocks GitHub's stylesheet host, so the theme check could not compare colours here; on CI it must",
-  "repo": "gokuljeyapaul/repoplay docs/samples"
- },
- "found_by_live_check_and_fixed": [
-  "player turned dark on a page whose background read as transparent",
-  "inline players squeezed inside narrow table cells",
-  "on github.com with its stylesheet (CI), GitHub's absolutely drawn file header bar covered the top 34px of the file page player, Play button included; the player now goes at the top of GitHub's content section"
- ],
- "not_verified": [
-  "a real Git LFS file (pushing LFS objects is blocked from this machine); the real media.githubusercontent.com sends access-control-allow-origin: *",
-  "that real Chrome lets the inline control start sound from the Play click (automated Chromium allows sound without a click whatever the setting); if Chrome held it back, the control shows Play and one more click starts it"
- ],
- "verified_on_ci": "GitHub's colour variables: the player background equals --bgColor-muted rgb(246, 248, 250)",
- "found_by_owner_and_fixed": [
-  "in a folder list, players opened inside the file-name cell; GitHub's rows have a fixed height, so the player spilled over the rows below and covered their Play buttons, and its own Close button. Audio now plays in place of the button (pause, stop, time); video opens in a row of its own below; one thing plays at a time. The live check now covers the folder list.",
-  "the sample videos had no sound track and the sample audio lasted about 1 second, so in Chrome nothing could be heard; the live check only checked that playback time moved. Samples are now an 8-second melody (videos carry it as their soundtrack), and the live check measures the sound coming out of each playing element (silence measures 0; the old video measured 0, the new samples about 0.46-0.49)",
-  "the sample videos' picture was animated bars, which looked like an audio visualiser rather than a video, and after re-encoding their picture track stopped at 4 s while the sound ran on. They are now an 8-second video (moving colours, a title, a running clock) with the melody as soundtrack, picture and sound both 8 s; the live check now also requires each video's picture to change between 5 s and 6.5 s (the old 3gp measured 0, the new videos about 32)"
- ]
+  "version": "1.0.0",
+  "red": {
+    "unit": "5 new tests failed on their assertions (placeholder functions), exit 1",
+    "e2e": "3 new tests failed (expired-link message, sniffing, dark fallback), exit 1",
+    "e2e_header": "file page player under GitHub's header bar: frame top 93 < bar bottom 127 + 8, exit 1 (red-header-overlap.log)",
+    "e2e_inline_controls": "4 new browser tests (folder list audio in place, folder list video row, one at a time, README audio in place) failed on their assertions, exit 1 (red-inline-controls.log)",
+    "e2e_video_link": "video from a link did not start without a second click (currentTime 0), exit 1 (red-video-link.log)",
+    "unit_reach": "5 new tests (release and gist addresses, raw-tab rule, allowed sources) failed on their assertions, exit 1 (red-unit-reach.log)",
+    "e2e_reach": "4 new browser tests failed on their assertions before the change: player src was a blob, not a stream; a raw link in a tab was not taken over; no Play button beside a gist link; a release file could not be read. Exit 1 (red-e2e-reach.log). The fallback test passed then, since everything was downloaded; it was later changed to a refused stream, which the old code would also pass, so it proves the fallback works, not that it was missing."
+  },
+  "green": {
+    "unit": "21 of 21 (files; tests inside them as listed in green.log)",
+    "browser": "35 of 35",
+    "verify_exit": 0,
+    "manifest": "exactly declarativeNetRequestWithHostAccess and 6 GitHub hosts"
+  },
+  "live_github_com": {
+    "checks": "16 of 16",
+    "not_run": [
+      "plays a file attached to a release: no published release yet",
+      "plays a file linked from a gist: needs a public gist with a media file"
+    ],
+    "where": "this development machine, through a proxy that blocks GitHub's stylesheet host, so the theme check could not compare colours here; on CI it must",
+    "repo": "gokuljeyapaul/repoplay docs/samples",
+    "new": [
+      "the file-page player streams from raw.githubusercontent.com and shows the real size",
+      "a raw melody.mp3 link opened in a tab plays in RepoPlay's player with sound (peak 0.457) and its real size"
+    ]
+  },
+  "found_by_live_check_and_fixed": [
+    "player turned dark on a page whose background read as transparent",
+    "inline players squeezed inside narrow table cells",
+    "on github.com with its stylesheet (CI), GitHub's absolutely drawn file header bar covered the top 34px of the file page player, Play button included; the player now goes at the top of GitHub's content section",
+    "GitHub's raw host does not let pages read content-range, so a streamed file showed its size as 1 KB; the background worker now reads the size"
+  ],
+  "not_verified": [
+    "a real Git LFS file (pushing LFS objects is blocked from this machine); the real media.githubusercontent.com sends access-control-allow-origin: *",
+    "that real Chrome lets the inline control start sound from the Play click (automated Chromium allows sound without a click whatever the setting); if Chrome held it back, the control shows Play and one more click starts it",
+    "release downloads on real GitHub: checked against a stand-in that copies the real release host's headers (no access-control-allow-origin, range requests); the live check plays one once this repository has a published release with an audio or video file",
+    "gists on real GitHub: gist hosts are not reachable from this machine, so the stand-in assumes the worst (no access-control-allow-origin)",
+    "a stream that breaks partway on real GitHub: the browser test stands in for the failure with the media element's error event, then checks that a fresh address is fetched and play resumes",
+    "GitHub Enterprise on a company domain: not supported"
+  ],
+  "verified_on_ci": "GitHub's colour variables: the player background equals --bgColor-muted rgb(246, 248, 250)",
+  "found_by_owner_and_fixed": [
+    "in a folder list, players opened inside the file-name cell; GitHub's rows have a fixed height, so the player spilled over the rows below and covered their Play buttons, and its own Close button. Audio now plays in place of the button (pause, stop, time); video opens in a row of its own below; one thing plays at a time. The live check now covers the folder list.",
+    "the sample videos had no sound track and the sample audio lasted about 1 second, so in Chrome nothing could be heard; the live check only checked that playback time moved. Samples are now an 8-second melody (videos carry it as their soundtrack), and the live check measures the sound coming out of each playing element (silence measures 0; the old video measured 0, the new samples about 0.46-0.49)",
+    "the sample videos' picture was animated bars, which looked like an audio visualiser rather than a video, and after re-encoding their picture track stopped at 4 s while the sound ran on. They are now an 8-second video (moving colours, a title, a running clock) with the melody as soundtrack, picture and sound both 8 s; the live check now also requires each video's picture to change between 5 s and 6.5 s (the old 3gp measured 0, the new videos about 32)"
+  ]
 }

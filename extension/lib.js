@@ -26,14 +26,26 @@
    *  - github.com/OWNER/REPO/blob|raw/REF/PATH  → github.com/OWNER/REPO/raw/REF/PATH (your session)
    *  - raw.githubusercontent.com/OWNER/REPO/REF/PATH[?token=…] → as given
    *  - media.githubusercontent.com/media/OWNER/REPO/REF/PATH[?token=…] (Git LFS) → as given
+   *  - github.com/OWNER/REPO/releases/download/TAG/FILE (a release download) → as given, via 'release'
+   *  - gist.githubusercontent.com/OWNER/GIST/raw/[SHA/]FILE (a gist's raw file) → as given, via 'gist'
    */
   function locate(href, base) {
     let u;
     try { u = new URL(href, base); } catch (e) { return null; }
     if (u.protocol !== 'https:') return null;
     const parts = u.pathname.split('/');
-    let owner, repo, rawUrl;
-    if (u.host === 'github.com') {
+    let owner, repo, rawUrl, via;
+    if (u.host === 'github.com' && parts[3] === 'releases') {
+      // ['', owner, repo, 'releases', 'download', tag, file]
+      if (parts.length !== 7 || parts[4] !== 'download' || !parts[5] || !parts[6]) return null;
+      [owner, repo, via] = [parts[1], parts[2], 'release'];
+      rawUrl = 'https://github.com' + u.pathname;
+    } else if (u.host === 'gist.githubusercontent.com') {
+      // ['', owner, gist, 'raw', (sha,) file]
+      if ((parts.length !== 5 && parts.length !== 6) || parts[3] !== 'raw') return null;
+      [owner, repo, via] = [parts[1], parts[2], 'gist'];
+      rawUrl = u.origin + u.pathname;
+    } else if (u.host === 'github.com') {
       // ['', owner, repo, 'blob' | 'raw', ref..., file]
       if (parts.length < 6 || (parts[3] !== 'blob' && parts[3] !== 'raw')) return null;
       [owner, repo] = [parts[1], parts[2]];
@@ -54,7 +66,7 @@
     if (!name || !owner || !repo) return null;
     const dot = name.lastIndexOf('.');
     const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
-    return { owner, repo, name, ext, rawUrl };
+    return via ? { owner, repo, name, ext, rawUrl, via } : { owner, repo, name, ext, rawUrl };
   }
 
   /** For a link to a media file in a GitHub repository: where to fetch it and how to play it. */
@@ -62,7 +74,9 @@
     const f = locate(href, base);
     const media = f && MEDIA[f.ext];
     if (!media) return null;
-    return { owner: f.owner, repo: f.repo, name: f.name, ext: f.ext, kind: media[0], mime: media[1], rawUrl: f.rawUrl };
+    const info = { owner: f.owner, repo: f.repo, name: f.name, ext: f.ext, kind: media[0], mime: media[1], rawUrl: f.rawUrl };
+    if (f.via) info.via = f.via;
+    return info;
   }
 
   /** Any file in a GitHub repository; sniff says whether its first bytes are worth a look. */
@@ -99,7 +113,22 @@
     return null;
   }
 
-  const api = { mediaInfo, fileInfo, sniff, MEDIA };
+  // Raw media links opened on their own in a tab, which RepoPlay opens in its player instead of
+  // letting Chrome download them: a media file name on the raw or Git LFS host (RE2 syntax, for
+  // Chrome's request rules; matched without regard to case).
+  const RAW_TAB_REGEX = '^https://(?:raw|media)\\.githubusercontent\\.com/[^?#]+\\.(?:' +
+    Object.keys(MEDIA).join('|') + ')(?:[?#].*)?$';
+
+  // Hosts the player may stream from: GitHub's own file hosts, over https.
+  const SOURCE_HOSTS = new Set(['github.com', 'raw.githubusercontent.com', 'media.githubusercontent.com',
+    'gist.githubusercontent.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com']);
+  function allowedSource(href) {
+    let u;
+    try { u = new URL(href); } catch (e) { return false; }
+    return u.protocol === 'https:' && SOURCE_HOSTS.has(u.host);
+  }
+
+  const api = { mediaInfo, fileInfo, sniff, MEDIA, RAW_TAB_REGEX, allowedSource };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RepoPlay = api;
 })(this);

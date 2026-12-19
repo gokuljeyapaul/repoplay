@@ -1,9 +1,8 @@
-$ npm run live   (this machine: through an HTTPS proxy that blocks GitHub's stylesheet host)
 PASS samples page: a Play button beside each media link (8 buttons)
 PASS plays melody.mp3 inline (playing melody.mp3, sound peak 0.458)
 PASS plays melody.m4a inline (playing melody.m4a, sound peak 0.496)
 PASS plays tone.wav inline (playing tone.wav, sound peak 0.483)
-PASS plays showcase.webm inline (WEBM · 765 KB, sound peak 0.553, picture moving (32.5))
+PASS plays showcase.webm inline (WEBM · 765 KB, sound peak 0.552, picture moving (32.5))
 PASS plays showcase.mp4 inline (MP4 · 556 KB, sound peak 0.552, picture moving (32.4))
 PASS plays showcase.mkv inline (MKV · 765 KB, sound peak 0.553, picture moving (32.8))
 PASS plays showcase.3gp inline (3GP · 556 KB, sound peak 0.552, picture moving (32.4))
@@ -11,7 +10,10 @@ PASS plays a direct raw.githubusercontent.com link (playing melody.mp3, sound pe
 PASS samples page screenshot with a control and a player open
 PASS folder list: audio plays in its own row, video opens in a row below, nothing covered (7 buttons; audio in its row, video in a row below)
 PASS file page: a player above an audio file, visible on screen (1264×66, 58px below the file's header, Play button clear)
+PASS file page: the player streams from GitHub's raw host and shows the file's real size (raw.githubusercontent.com, MP3 · 95 KB)
 PASS theme: the player takes GitHub's own colours (not checked: GitHub's stylesheet did not load on this machine)
 PASS file page: a file with no extension is recognised from its first bytes (MP3 · 95 KB)
-14 of 14 live checks passed
+PASS a raw media link opened in its own tab plays in RepoPlay's player (melody.mp3 · RepoPlay, MP3 · 95 KB, sound peak 0.457)
+NOT RUN plays a file attached to a release: no published release yet
+16 of 16 live checks passed
 exit 0

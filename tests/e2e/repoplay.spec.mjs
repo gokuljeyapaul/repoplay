@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import { statSync } from 'node:fs';
 import { launch, playerReady, miniReady, PEAK } from './harness.mjs';
 
 const PORT = 8443 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
@@ -24,7 +25,6 @@ test('plays an audio file from a private repository on its file page', async ({ 
   await signIn(page);
   await page.goto('https://github.com/me/private/blob/main/audio/hello.mp3');
   const audio = frame(page).locator('audio');
-  await expect(audio).toHaveAttribute('src', /^blob:chrome-extension:/);
   await expect.poll(() => audio.evaluate((a) => a.readyState)).toBeGreaterThanOrEqual(1);
   expect(await audio.evaluate((a) => a.duration)).toBeGreaterThan(0.5);
   await audio.evaluate((a) => a.play());
@@ -119,7 +119,7 @@ test('its own controls play, pause, change speed, mute and seek', async ({ page 
   const play = f.locator('#play');
   await expect(f.locator('#name')).toHaveText('tone.wav');
   await expect(f.locator('#meta')).toHaveText(/WAV · \d+ KB/);
-  await expect(f.locator('#time')).toHaveText('0:00.0 / 0:01.0');
+  await expect(f.locator('#time')).toHaveText('0:00.0 / 0:06.0');
 
   await play.click();
   await expect(play).toHaveAttribute('aria-pressed', 'true');
@@ -268,7 +268,7 @@ test('recognises a media file with no extension from its first bytes, on its own
   await page.goto('https://github.com/me/private/blob/main/audio/recording');
   const f = await playerReady(page);
   await expect(f.locator('#name')).toHaveText('recording');
-  await expect(f.locator('#meta')).toHaveText('MP3 · 6 KB');
+  await expect(f.locator('#meta')).toHaveText(`MP3 · ${Math.round(statSync(new URL('../fixtures/hello.mp3', import.meta.url)).size / 1024)} KB`);
   // A non-media file under a generic name gets no player.
   await page.goto('https://github.com/me/private/blob/main/docs/data.bin');
   await page.waitForTimeout(800);
@@ -394,8 +394,9 @@ test('in a README, audio plays in place on the link\'s line; video opens below t
 test('when the sound ends, the control turns back into the Play button; its stop button is red', async ({ page }) => {
   await signIn(page);
   await page.goto(FOLDER);
-  await rowButton(page, 'tone.wav').click(); // a 1-second file
+  await rowButton(page, 'tone.wav').click();
   const mini = await miniReady(page);
+  await mini.locator('audio').evaluate((a) => { a.currentTime = a.duration - 0.3; }); // skip to the last moment
   const red = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fgColor-danger').trim());
   expect(red).toBe('#d1242f');
   expect(await mini.locator('#stop').evaluate((b) => getComputedStyle(b).color)).toBe('rgb(209, 36, 47)');
@@ -434,4 +435,97 @@ test('the player on a file\'s own page waits for play and has no stop', async ({
   await expect(f.locator('#stop')).toBeHidden();
   await page.waitForTimeout(500);
   expect(await f.locator('audio').evaluate((a) => a.paused)).toBe(true);
+});
+
+// Reach: big files stream, raw links opened in a tab, gists, release downloads.
+
+test('streams a file as it plays instead of downloading it all first', async ({ page, context }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/audio/hello.mp3');
+  const f = await playerReady(page);
+  const audio = f.locator('audio');
+  // The player reads the file straight from GitHub's raw host, with the short-lived address GitHub gave.
+  await expect(audio).toHaveAttribute('src', /^https:\/\/raw\.githubusercontent\.com\/me\/private\/main\/audio\/hello\.mp3\?token=/);
+  // The size, though GitHub's raw host does not let the page read it (the background worker can).
+  const kb = Math.round(statSync(new URL('../fixtures/hello.mp3', import.meta.url)).size / 1024);
+  await expect(f.locator('#meta')).toHaveText(`MP3 · ${kb} KB`);
+  await audio.evaluate((a) => a.play());
+  expect(await audio.evaluate(PEAK)).toBeGreaterThan(0.02);
+  // The page asked GitHub only for the first bytes; the rest came to the player as it played.
+  const pageGets = context.requests.filter((u) => u.pathname === '/me/private/raw/main/audio/hello.mp3');
+  expect(pageGets.length).toBe(1);
+});
+
+test('falls back to downloading a file when its stream is refused', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/audio/nostream.wav');
+  const f = await playerReady(page);
+  await expect(f.locator('audio')).toHaveAttribute('src', /^blob:chrome-extension:/);
+  await expect(f.locator('#meta')).toHaveText(/^WAV · \d+ KB$/);
+  await f.locator('#play').click();
+  expect(await f.locator('audio').evaluate(PEAK)).toBeGreaterThan(0.02);
+});
+
+test('a raw media link opened in its own tab plays in RepoPlay\'s player, with a way to the original', async ({ page }) => {
+  await signIn(page);
+  const raw = 'https://raw.githubusercontent.com/me/private/main/audio/tone.wav?token=';
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  const href = await page.locator('#l-rawhost').getAttribute('href');
+  expect(href.startsWith(raw)).toBe(true);
+  await page.goto(href).catch(() => {}); // the navigation is redirected to the extension
+  await expect(page).toHaveURL(/^chrome-extension:\/\/[a-p]{32}\/player\.html#watch=/);
+  await expect(page.locator('#name')).toHaveText('tone.wav');
+  await expect(page.locator('#play:not([disabled])')).toBeVisible();
+  await expect(page).toHaveTitle('tone.wav · RepoPlay');
+  const kb = Math.round(statSync(new URL('../fixtures/tone.wav', import.meta.url)).size / 1024);
+  await expect(page.locator('#meta')).toHaveText(`WAV · ${kb} KB`);
+  const media = page.locator('audio');
+  await expect(media).toHaveAttribute('src', href);
+  await expect.poll(() => media.evaluate((a) => (a.play(), a.currentTime)), { timeout: 5000 }).toBeGreaterThan(0);
+  // "Open the original" goes to the file itself, and is not redirected again.
+  const original = page.locator('#original');
+  await expect(original).toHaveAttribute('href', href + '&repoplay=original');
+  await page.goto(href + '&repoplay=original');
+  expect(page.url()).toBe(href + '&repoplay=original');
+});
+
+test('does not take over raw links that are not media', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://raw.githubusercontent.com/me/private/main/docs/notes.md?token=x').catch(() => {});
+  expect(page.url()).toMatch(/^https:\/\/raw\.githubusercontent\.com\//);
+});
+
+test('plays media files linked from a gist', async ({ page }) => {
+  await page.goto('https://gist.github.com/me/0123abcd');
+  await page.locator('#g-song + .repoplay-play').click();
+  const mini = await miniReady(page);
+  await expect(mini.locator('audio')).toHaveAttribute('src', /^https:\/\/gist\.githubusercontent\.com\/me\/0123abcd\/raw\/9f8e7d\/song\.mp3$/);
+  expect(await mini.locator('audio').evaluate(PEAK)).toBeGreaterThan(0.02);
+});
+
+test('plays audio and video attached to a private repository\'s release', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/releases');
+  await page.locator('#r-mp3 + .repoplay-play').click();
+  const mini = await miniReady(page);
+  await expect(mini.locator('audio')).toHaveAttribute('src', /^https:\/\/release-assets\.githubusercontent\.com\/.+sig=OK$/);
+  expect(await mini.locator('audio').evaluate(PEAK)).toBeGreaterThan(0.02);
+  await page.locator('#r-webm + .repoplay-play').click();
+  const f = await playerReady(page);
+  await expect.poll(() => f.locator('video').evaluate((v) => v.videoWidth)).toBe(64);
+  await expect(f.locator('#meta')).toHaveText(/^WEBM · /);
+});
+
+test('if a stream breaks partway, it gets a fresh address from GitHub and carries on where it was', async ({ page, context }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/README.md');
+  await page.locator('#l-wav + .repoplay-play').click();
+  const audio = (await miniReady(page)).locator('audio');
+  await expect.poll(() => audio.evaluate((a) => a.currentTime)).toBeGreaterThan(0.5);
+  const before = context.requests.filter((u) => u.pathname === '/me/private/raw/main/audio/tone.wav').length;
+  // Stands in for the stream failing (Chrome reports a failed stream with this same event).
+  const at = await audio.evaluate((a) => { a.dispatchEvent(new Event('error')); return a.currentTime; });
+  await expect.poll(() => context.requests.filter((u) => u.pathname === '/me/private/raw/main/audio/tone.wav').length).toBe(before + 1);
+  await expect.poll(() => audio.evaluate((a) => !a.paused && a.currentTime)).toBeGreaterThan(at - 0.01);
+  await expect(audio).toHaveAttribute('src', /^https:\/\/raw\.githubusercontent\.com\//);
 });

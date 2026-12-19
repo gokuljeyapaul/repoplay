@@ -37,6 +37,11 @@ test('package rules catch what the store would reject', () => {
   assert.match(bad({ version: '1.02' }).join(), /leading zeros/);
   assert.match(bad({ description: 'x'.repeat(133) }).join(), /1-132/);
   assert.match(bad({ permissions: ['tabs'] }).join(), /permissions/);
+  assert.match(bad({ permissions: [...manifest.permissions, 'tabs'] }).join(), /permissions/);
+  assert.match(bad({ host_permissions: ['<all_urls>'] }).join(), /host_permissions/);
+  assert.match(bad({ optional_permissions: ['history'] }).join(), /optional_permissions/);
+  assert.match(checkPackage(extFiles, readExt({ 'background.js': 'importScripts("https://x.example/a.js")' })).join(), /not in the package/);
+  assert.match(checkPackage(extFiles, readExt({ 'background.js': 'importScripts(name)' })).join(), /not in the package/);
   assert.match(checkPackage(extFiles, readExt(), '9.9.9').join(), /!= package.json/);
   assert.match(checkPackage([...extFiles, '.DS_Store'], readExt()).join(), /hidden file/);
   assert.match(checkPackage(extFiles, readExt({ 'player.js': 'eval("1")' })).join(), /code built from text/);

@@ -1,10 +1,18 @@
-/* RepoPlay player. Runs in the extension's own frame inside a github.com page.
- * It accepts messages only from github.com carrying the one-time code in its own address,
- * plays the file's bytes from memory, and takes its colours from the page so it matches
- * the GitHub theme in use. */
+/* RepoPlay player. Runs in the extension's own frame inside a GitHub page.
+ * It accepts messages only from that page (github.com or gist.github.com) carrying the one-time
+ * code in its own address. It streams the file from the GitHub address the page found for it (or,
+ * if Chrome cannot stream it, plays the bytes the page downloaded), and takes its colours from
+ * the page so it matches the GitHub theme in use.
+ *
+ * Opened on its own (address ending #watch=<raw file address>), it is the full-tab player for a
+ * raw media link: background.js sends such links here. */
 (() => {
   'use strict';
+  const { allowedSource, mediaInfo } = globalThis.RepoPlay;
   const nonce = location.hash.slice(1);
+  // The GitHub page this frame is in; messages to and from any other are ignored.
+  const PARENTS = ['https://github.com', 'https://gist.github.com'];
+  const parentOrigin = window.parent !== window && location.ancestorOrigins && PARENTS.includes(location.ancestorOrigins[0]) ? location.ancestorOrigins[0] : null;
   const $ = (id) => document.getElementById(id);
   const card = $('card'), screen = $('screen'), play = $('play'), seek = $('seek'), fill = $('fill');
   const nameEl = $('name'), meta = $('meta'), time = $('time'), status = $('status');
@@ -14,7 +22,7 @@
   time.append(now, total);
   const SPEEDS = [1, 1.5, 2, 0.75];
   const THEME_KEYS = ['bg', 'surface', 'fg', 'muted', 'border', 'track', 'accent', 'on-accent', 'progress', 'danger', 'focus', 'hover'];
-  let media = null, url = null, name = '', seeking = false, fromLink = false;
+  let media = null, url = null, name = '', seeking = false, fromLink = false, streaming = false, metaLoaded = false, label = '';
 
   // Short clips show tenths, so a 0.8 s file reads 0:00.8 rather than 0:00.
   const fmtTime = (s, tenths) => {
@@ -28,7 +36,7 @@
   const ext = (n) => (n.split('.').pop() || '').toUpperCase();
 
   // Tell the page how tall to make this frame.
-  const parentPost = (msg) => window.parent.postMessage(Object.assign({ type: 'repoplay-frame', nonce }, msg), 'https://github.com');
+  const parentPost = (msg) => parentOrigin && window.parent.postMessage(Object.assign({ type: 'repoplay-frame', nonce }, msg), parentOrigin);
   new ResizeObserver(() => parentPost({ height: Math.ceil(card.getBoundingClientRect().height) })).observe(card);
 
   function applyTheme(theme) {
@@ -72,17 +80,34 @@
     } else media.pause();
   }
 
-  function start(d) {
-    if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(new Blob([d.buffer], { type: d.mime }));
+  // Gives the player its file: a GitHub address to stream from, or downloaded bytes. A second call
+  // swaps the source (a fresh address, or the downloaded fallback) and carries on where it was.
+  function setSource(d) {
+    const resume = media && metaLoaded ? { at: media.currentTime, playing: !media.paused } : null;
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    streaming = typeof d.src === 'string';
+    if (!media) create(d);
+    const size = streaming ? Number(d.total) || 0 : d.buffer.byteLength;
+    meta.textContent = size ? `${label} · ${fmtSize(size)}` : label;
+    if (resume) {
+      media.addEventListener('loadedmetadata', () => {
+        media.currentTime = resume.at;
+        if (resume.playing) media.play().catch(() => {});
+      }, { once: true });
+    }
+    metaLoaded = false;
+    media.src = streaming ? d.src : (url = URL.createObjectURL(new Blob([d.buffer], { type: d.mime })));
+  }
+
+  function create(d) {
     const isVideo = d.kind === 'video';
     media = document.createElement(isVideo ? 'video' : 'audio');
     media.preload = 'metadata';
     media.playsInline = true;
     media.setAttribute('aria-label', d.name);
-    const label = typeof d.label === 'string' && /^[A-Z0-9]{2,5}$/.test(d.label) ? d.label : ext(d.name) || (isVideo ? 'VIDEO' : 'AUDIO');
-    meta.textContent = `${label} · ${fmtSize(d.buffer.byteLength)}`;
+    label = typeof d.label === 'string' && /^[A-Z0-9]{2,5}$/.test(d.label) ? d.label : ext(d.name) || (isVideo ? 'VIDEO' : 'AUDIO');
     media.addEventListener('loadedmetadata', () => {
+      metaLoaded = true;
       // Never blow a small video up past twice its own size; a video file with only sound shows no screen.
       if (isVideo && media.videoHeight) media.style.maxHeight = Math.min(480, media.videoHeight * 2) + 'px';
       if (isVideo && !media.videoWidth) { screen.hidden = true; full.hidden = true; }
@@ -102,8 +127,12 @@
       mute.setAttribute('aria-pressed', String(media.muted));
       mute.setAttribute('aria-label', media.muted ? 'Unmute' : 'Mute');
     });
-    media.addEventListener('error', () => setState('error', `Chrome can’t play this ${label} file. Use GitHub’s Raw button to download it.`));
-    media.src = url;
+    media.addEventListener('error', () => {
+      // A stream that never started: ask the page for the bytes instead. One that broke partway:
+      // ask for a fresh address. Either way the page answers with a new source, or an error.
+      if (streaming && parentOrigin) { setState('loading', 'Loading…'); return parentPost({ action: metaLoaded ? 'refresh' : 'fallback' }); }
+      setState('error', `Chrome can’t play this ${label} file. Use GitHub’s Raw button to download it.`);
+    });
     if (isVideo) {
       screen.replaceChildren(media);
       screen.hidden = false;
@@ -153,7 +182,7 @@
   });
 
   window.addEventListener('message', (e) => {
-    if (e.origin !== 'https://github.com') return;
+    if (!parentOrigin || e.origin !== parentOrigin) return;
     const d = e.data;
     if (!d || d.type !== 'repoplay' || !nonce || d.nonce !== nonce) return;
     if (d.command === 'pause') { if (media) media.pause(); return; }
@@ -166,8 +195,31 @@
       return setState('loading', total ? `${Math.floor((loaded / total) * 100)}% · ${fmtSize(total)}` : loaded ? fmtSize(loaded) : 'Loading…');
     }
     if (d.state === 'error') { fill.style.width = '0'; return setState('error', `Couldn’t load this file: ${d.message}.`); }
-    if (d.state === 'ready' && d.buffer instanceof ArrayBuffer) { fill.style.width = '0'; start(d); }
+    if (d.state === 'ready' && (d.buffer instanceof ArrayBuffer || (typeof d.src === 'string' && allowedSource(d.src)))) { fill.style.width = '0'; setSource(d); }
   });
   window.addEventListener('pagehide', () => { if (url) URL.revokeObjectURL(url); });
   setState('loading', 'Loading…');
+
+  // On its own, for a raw media link opened in a tab.
+  const watch = /^#watch=(.+)$/.exec(location.hash);
+  const info = watch && !parentOrigin && allowedSource(watch[1]) && mediaInfo(watch[1]);
+  if (info) {
+    document.documentElement.classList.add('watch');
+    document.title = info.name + ' · RepoPlay';
+    name = info.name; nameEl.textContent = name; nameEl.title = name;
+    // The way to the file itself: the same address, marked so that RepoPlay lets it through.
+    const original = $('original');
+    original.href = watch[1] + (watch[1].includes('?') ? '&' : '?') + 'repoplay=original';
+    original.hidden = false;
+    setSource({ src: watch[1], kind: info.kind, mime: info.mime, label: info.label, name: info.name });
+    // Opening the link was the request to play; Chrome may still wait for a click.
+    media.addEventListener('loadedmetadata', () => media.play().catch(() => {}), { once: true });
+    media.addEventListener('error', () => setState('error', 'Couldn’t play this file: the link may have expired. Open it again from GitHub.'));
+    // Its size: one byte asked of the same address (this page may read GitHub's answer, a page on GitHub may not).
+    fetch(watch[1], { credentials: 'omit', headers: { Range: 'bytes=0-0' } }).then((res) => {
+      if (res.body) res.body.cancel();
+      const m = /\/(\d+)\s*$/.exec(res.headers.get('content-range') || '');
+      if (m) meta.textContent = `${label} · ${fmtSize(Number(m[1]))}`;
+    }, () => {});
+  }
 })();

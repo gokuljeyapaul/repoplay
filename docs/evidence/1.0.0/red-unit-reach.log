@@ -1,0 +1,11 @@
+$ node --test tests/unit/*.test.mjs   (before the change)
+not ok 17 - release downloads: github.com/OWNER/REPO/releases/download/TAG/FILE
+  error: "Cannot read properties of null (reading 'via')"
+not ok 18 - gists: raw files on gist.githubusercontent.com
+  error: "Cannot read properties of null (reading 'via')"
+not ok 20 - which raw links opened in a tab RepoPlay plays: media files on the raw and LFS hosts only
+  error: 'https://raw.githubusercontent.com/me/r/main/README.md'
+  expected: true
+  actual: false
+not ok 21 - the player streams only from GitHub's own file hosts, over https
+exit 1
