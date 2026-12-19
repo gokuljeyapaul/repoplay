@@ -1,7 +1,7 @@
 {
   "repo": "gokuljeyapaul/repoplay",
   "ref": "main",
-  "at": "2026-12-19T12:03:13.561Z",
+  "at": "2026-12-19T12:22:58.090Z",
   "ci": false,
   "results": [
     {
@@ -10,44 +10,44 @@
       "note": "8 buttons"
     },
     {
-      "name": "plays speech.mp3 inline",
+      "name": "plays melody.mp3 inline",
       "ok": true,
-      "note": "playing speech.mp3"
+      "note": "playing melody.mp3, sound peak 0.457"
     },
     {
-      "name": "plays speech.m4a inline",
+      "name": "plays melody.m4a inline",
       "ok": true,
-      "note": "playing speech.m4a"
+      "note": "playing melody.m4a, sound peak 0.496"
     },
     {
       "name": "plays tone.wav inline",
       "ok": true,
-      "note": "playing tone.wav"
+      "note": "playing tone.wav, sound peak 0.483"
     },
     {
       "name": "plays showcase.webm inline",
       "ok": true,
-      "note": "WEBM · 166 KB"
+      "note": "WEBM · 409 KB, sound peak 0.483"
     },
     {
       "name": "plays showcase.mp4 inline",
       "ok": true,
-      "note": "MP4 · 82 KB"
+      "note": "MP4 · 229 KB, sound peak 0.49"
     },
     {
       "name": "plays showcase.mkv inline",
       "ok": true,
-      "note": "MKV · 167 KB"
+      "note": "MKV · 409 KB, sound peak 0.483"
     },
     {
       "name": "plays showcase.3gp inline",
       "ok": true,
-      "note": "3GP · 82 KB"
+      "note": "3GP · 229 KB, sound peak 0.49"
     },
     {
       "name": "plays a direct raw.githubusercontent.com link",
       "ok": true,
-      "note": "playing speech.mp3"
+      "note": "playing melody.mp3, sound peak 0.457"
     },
     {
       "name": "samples page screenshot with a control and a player open",
@@ -71,7 +71,7 @@
     {
       "name": "file page: a file with no extension is recognised from its first bytes",
       "ok": true,
-      "note": "MP3 · 6 KB"
+      "note": "MP3 · 95 KB"
     }
   ]
 }

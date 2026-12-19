@@ -44,7 +44,18 @@ async function ready(nth) {
   await card.waitFor({ timeout: 20000 });
   for (let i = 0; i < 200; i++) {
     const state = await card.getAttribute('data-state');
-    if (state === 'ready') return f;
+    if (state === 'ready') {
+      // Wait for the frame to stop growing to fit the video, so a click lands where it aims.
+      const frame = page.locator('iframe.repoplay-frame').nth(nth);
+      let last = -1;
+      for (let k = 0; k < 40; k++) {
+        const h = await frame.evaluate((el) => el.getBoundingClientRect().height);
+        if (h === last) break;
+        last = h;
+        await page.waitForTimeout(150);
+      }
+      return f;
+    }
     if (state === 'error') throw new Error(await f.locator('#status').textContent());
     await page.waitForTimeout(100);
   }
@@ -151,7 +162,11 @@ for (const [i, [name, kind]] of samples.entries()) {
       await video.evaluate((v) => { v.loop = true; });
       let t = 0;
       for (let k = 0; k < 30 && !(t > 0); k++) { await page.waitForTimeout(100); t = await video.evaluate((v) => v.currentTime); }
-      if (!(t > 0)) throw new Error('the video did not start');
+      if (!(t > 0)) {
+        const st = await video.evaluate((v) => ({ paused: v.paused, readyState: v.readyState, error: v.error && v.error.code, src: !!v.src }));
+        const label = await f.locator('#play').getAttribute('aria-label');
+        throw new Error(`the video did not start (${JSON.stringify(st)}, button "${label}")`);
+      }
       const peak = await video.evaluate(PEAK);
       if (!(peak > 0.02)) throw new Error(`it plays, but no sound comes out (peak ${peak})`);
       return `${await f.locator('#meta').textContent()}, sound peak ${peak}`;
