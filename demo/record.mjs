@@ -3,7 +3,7 @@
 // Fails (exit 1) if any step does not happen.
 import { mkdirSync, rmSync, writeFileSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, dress, playerReady } from '../tests/e2e/harness.mjs';
+import { launch, dress, playerReady, miniReady } from '../tests/e2e/harness.mjs';
 
 const OUT = 'demo-output';
 const SIZE = { width: 1280, height: 800 };
@@ -37,6 +37,19 @@ async function playUntilMoving(nth) {
   }
   throw new Error('media did not start playing');
 }
+// The inline audio control starts by itself (pressing Play asked for it); loop the short clip
+// so the time keeps moving on screen.
+async function miniMoving(nth) {
+  const mini = await miniReady(page, nth);
+  const media = mini.locator('audio');
+  await media.evaluate((m) => { m.loop = true; if (m.paused) m.play(); });
+  for (let i = 0; i < 50; i++) {
+    if ((await media.evaluate((m) => m.currentTime)) > 0) return mini;
+    await pause(100);
+  }
+  throw new Error('audio did not start playing');
+}
+const rowPlay = (file) => page.locator(`tr[data-file="${file}"] .react-directory-row-name-cell-large-screen .repoplay-play`);
 
 try {
   await step('Signed out, a private file looks like it does not exist. RepoPlay adds nothing.',
@@ -62,47 +75,56 @@ try {
     });
   await pause(3000);
 
-  await step('Press Play next to tone.wav, then the round play button: it plays right there.',
-    'A player opens under tone.wav; the button turns to Close; the time and green bar move.', async () => {
+  await step('Press Play next to tone.wav: it plays right there, and the button becomes pause, stop and time.',
+    'Where the Play button was: a small control with pause (green), stop (square) and the time, moving.', async () => {
       await page.locator('#l-wav + .repoplay-play').click();
-      await playUntilMoving(0);
+      await miniMoving(0);
     });
   await pause(3500);
 
-  await step('Video works the same way, sized to the video.',
-    'A video player opens under clip.webm, no bigger than twice the small clip, and plays.', async () => {
+  await step('A video opens below its line, sized to the video. Starting it pauses tone.wav: one at a time.',
+    'A video player under clip.webm, no bigger than twice the small clip, playing; tone.wav’s control shows play (paused).', async () => {
       await page.locator('#l-webm + .repoplay-play').click();
-      await playUntilMoving(1);
+      await playUntilMoving(0);
+      const wav = page.frameLocator('iframe.repoplay-mini').nth(0).locator('audio');
+      for (let i = 0; i < 30 && !(await wav.evaluate((a) => a.paused)); i++) await pause(100);
+      if (!(await wav.evaluate((a) => a.paused))) throw new Error('tone.wav kept playing');
     });
   await pause(4000);
 
   await step('A file that is not there says so, instead of failing silently.',
-    'Under missing.mp3: a red warning sign and "Couldn’t load this file: not found, or you don’t have access."', async () => {
+    'Beside missing.mp3: a red warning sign and "Can’t load"; hovering shows "not found, or you don’t have access".', async () => {
       await page.locator('#l-gone + .repoplay-play').click();
-      const status = frames().nth(2).locator('[role=status]');
-      await status.filter({ hasText: /couldn.t load/i }).waitFor({ timeout: 15000 });
+      await page.frameLocator('iframe.repoplay-mini').nth(1).locator('#pill[data-state="error"]').waitFor({ timeout: 15000 });
     });
   await pause(3500);
 
-  await step('Press Close to close a player.',
-    'The tone.wav player closes; the others stay.', async () => {
-      await page.locator('#l-wav + .repoplay-play').click();
-      if ((await page.locator('iframe.repoplay-frame').count()) !== 2) throw new Error('player did not close');
+  await step('Stop (the square) closes a control; the Close button closes a video.',
+    'tone.wav and missing.mp3 get their Play buttons back; the video under clip.webm closes.', async () => {
+      for (const n of [1, 0]) await page.frameLocator('iframe.repoplay-mini').nth(n).locator('#stop').click();
+      await page.locator('#l-webm + .repoplay-play').click();
+      if ((await page.locator('iframe.repoplay-mini, iframe.repoplay-frame').count()) !== 0) throw new Error('not all closed');
     });
   await pause(3000);
 
   await step('Git LFS files and direct raw links play too.',
-    'Players open under lfs-take.mp3 and under "raw link to tone.wav"; both play.', async () => {
-      for (const id of ['#l-webm', '#l-gone']) { // close the earlier players first
-        const b = page.locator(`${id} + .repoplay-play`);
-        if ((await b.getAttribute('aria-expanded')) === 'true') await b.click();
-      }
+    'Controls beside lfs-take.mp3 and "raw link to tone.wav"; the second one plays (starting it paused the first).', async () => {
       await page.locator('#l-lfs + .repoplay-play').click();
-      await playUntilMoving(0);
+      await miniMoving(0);
       await page.locator('#l-rawhost + .repoplay-play').click();
-      await playUntilMoving(1);
+      await miniMoving(1);
     });
   await pause(4000);
+
+  await step('In a folder: audio plays in its own row, and a video opens in a row of its own below. Nothing is covered.',
+    'The folder "media": hello.mp3’s row shows the control, playing; a video row under clip.webm, playing; every other row and Play button visible.', async () => {
+      await page.goto('https://github.com/me/private/tree/main/media');
+      await rowPlay('hello.mp3').click();
+      await miniMoving(0);
+      await rowPlay('clip.webm').click();
+      await playUntilMoving(0);
+    });
+  await pause(4500);
 
   await step('A file with no extension: RepoPlay looks at its first bytes, and plays it if it is media.',
     'The page of "recording" (no extension) shows a player labelled MP3, and it plays.', async () => {

@@ -4,7 +4,8 @@
 
 First public release.
 
-- Plays audio and video from GitHub repositories, private ones included, on file pages and beside links in READMEs, file lists, issues, pull requests and comments.
+- Plays audio and video from GitHub repositories, private ones included, on file pages and beside links in folders, READMEs, issues, pull requests and comments.
+- Audio from a link plays in place: the Play button becomes pause, stop and the time. Video opens below its line, or in a row below its file in a folder, never on top of the page. One thing plays at a time.
 - Formats: mp3, wav, ogg, oga, opus, flac, weba, m4a, m4b, aac, mp4, m4v, webm, ogv, mkv, 3gp, mov (as far as Chrome can play them).
 - Direct `raw.githubusercontent.com` links, including private ones with a token, and Git LFS files on `media.githubusercontent.com`.
 - Files with no extension, or a generic one like `.bin`, are recognised from their first 64 bytes on their own page.

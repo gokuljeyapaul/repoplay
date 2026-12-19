@@ -115,7 +115,7 @@ jobs:
           STATE: ${{ steps.version.outputs.state }}
         run: |
           cp gate/demo/repoplay-demo.webm gate/demo/demo-steps.md dist/
-          for f in file-page samples-players; do cp "gate/live/$f.png" "dist/live-github-$f.png"; done
+          for f in file-page samples-players folder-list; do cp "gate/live/$f.png" "dist/live-github-$f.png"; done
           (cd dist && sha256sum "repoplay-$V.zip" > SHA256SUMS.txt)
           {
             echo "RepoPlay $V, built from $GITHUB_SHA. Draft: publish it after a person has checked it."
@@ -128,7 +128,7 @@ jobs:
             echo '2. Load the zip unpacked in Chrome and try a private file of your own on github.com.'
             echo '3. Publish this release, then upload the zip and the store images in the Chrome Web Store dashboard.'
           } > notes.md
-          files="dist/repoplay-$V.zip dist/SHA256SUMS.txt dist/repoplay-demo.webm dist/demo-steps.md dist/live-github-file-page.png dist/live-github-samples-players.png"
+          files="dist/repoplay-$V.zip dist/SHA256SUMS.txt dist/repoplay-demo.webm dist/demo-steps.md dist/live-github-file-page.png dist/live-github-samples-players.png dist/live-github-folder-list.png"
           if [ "$STATE" = none ]; then
             gh release create "v$V" --draft --title "RepoPlay $V" --target "$GITHUB_SHA" --notes-file notes.md $files
           else

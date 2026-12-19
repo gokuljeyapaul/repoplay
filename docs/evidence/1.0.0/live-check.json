@@ -1,7 +1,7 @@
 {
   "repo": "gokuljeyapaul/repoplay",
   "ref": "main",
-  "at": "2026-12-19T03:28:57.497Z",
+  "at": "2026-12-19T12:03:13.561Z",
   "ci": false,
   "results": [
     {
@@ -12,17 +12,17 @@
     {
       "name": "plays speech.mp3 inline",
       "ok": true,
-      "note": "MP3 · 6 KB"
+      "note": "playing speech.mp3"
     },
     {
       "name": "plays speech.m4a inline",
       "ok": true,
-      "note": "M4A · 8 KB"
+      "note": "playing speech.m4a"
     },
     {
       "name": "plays tone.wav inline",
       "ok": true,
-      "note": "WAV · 16 KB"
+      "note": "playing tone.wav"
     },
     {
       "name": "plays showcase.webm inline",
@@ -46,11 +46,17 @@
     },
     {
       "name": "plays a direct raw.githubusercontent.com link",
+      "ok": true,
+      "note": "playing speech.mp3"
+    },
+    {
+      "name": "samples page screenshot with a control and a player open",
       "ok": true
     },
     {
-      "name": "samples page screenshot with players open",
-      "ok": true
+      "name": "folder list: audio plays in its own row, video opens in a row below, nothing covered",
+      "ok": true,
+      "note": "7 buttons; audio in its row, video in a row below"
     },
     {
       "name": "file page: a player above an audio file, visible on screen",

@@ -11,6 +11,15 @@
 .repoplay-frame.repoplay-sized { transition: height .15s ease-out; }
 @media (prefers-reduced-motion: reduce) { .repoplay-frame { transition: none; } }
 
+.repoplay-row > td { padding: 8px 16px 12px; }
+.repoplay-row .repoplay-inline { margin: 0; }
+
+/* The inline control that takes a Play button's place: the same height as a line of text. */
+.repoplay-mini {
+  display: inline-block; vertical-align: middle; width: 150px; height: 26px; margin: -4px 0 -4px 8px;
+  border: 0; border-radius: 13px; background: transparent; color-scheme: normal;
+}
+
 .repoplay-play {
   display: inline-flex; align-items: center; gap: 4px; vertical-align: middle;
   height: 24px; margin: -2px 0 0 8px; padding: 0 8px 0 6px;
@@ -31,3 +40,4 @@
 .repoplay-play .rp-x { display: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .repoplay-play[aria-expanded="true"] .rp-p { display: none; }
 .repoplay-play[aria-expanded="true"] .rp-x { display: block; }
+.repoplay-play[hidden] { display: none; }

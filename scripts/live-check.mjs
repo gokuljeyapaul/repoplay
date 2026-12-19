@@ -22,7 +22,7 @@ const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'repoplay-live-')), {
   channel: 'chromium',
   viewport: { width: 1280, height: 900 },
-  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required',
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=document-user-activation-required',
     ...(proxy ? [`--proxy-server=${proxy}`, '--ignore-certificate-errors'] : [])],
 });
 const page = ctx.pages()[0] ?? (await ctx.newPage());
@@ -65,6 +65,48 @@ await check('samples page: a Play button beside each media link', async () => {
   return `${n} buttons`;
 });
 
+const minis = () => page.frameLocator('iframe.repoplay-mini');
+async function miniReady(nth) {
+  const f = minis().nth(nth);
+  const pill = f.locator('#pill');
+  await pill.waitFor({ timeout: 20000 });
+  for (let i = 0; i < 200; i++) {
+    const state = await pill.getAttribute('data-state');
+    if (state === 'ready') return f;
+    if (state === 'error') throw new Error(await f.locator('#status').textContent());
+    await page.waitForTimeout(100);
+  }
+  throw new Error('the inline control did not get its sound');
+}
+// Audio plays in the control that replaces the Play button: it must start, and Stop must close it.
+async function playsAudio(btn) {
+  await btn.click();
+  const f = await miniReady(0);
+  const audio = f.locator('audio');
+  let t = 0;
+  for (let i = 0; i < 30 && !(t > 0); i++) { await page.waitForTimeout(100); t = await audio.evaluate((a) => a.currentTime); }
+  if (!(t > 0)) {
+    // Chrome may hold back sound until a click inside the control: that click must work.
+    await f.locator('#toggle').click();
+    for (let i = 0; i < 30 && !(t > 0); i++) { await page.waitForTimeout(100); t = await audio.evaluate((a) => a.currentTime); }
+    if (!(t > 0)) throw new Error('the audio did not start');
+  }
+  const covered = await page.locator('iframe.repoplay-mini').evaluate((el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return hit === el ? '' : (hit ? hit.tagName + '.' + hit.className : 'nothing'); });
+  if (covered) throw new Error(`the control is covered by ${covered}`);
+  const label = await f.locator('#toggle').getAttribute('aria-label');
+  await f.locator('#stop').click();
+  await page.locator('iframe.repoplay-mini').waitFor({ state: 'detached', timeout: 5000 });
+  return label.replace(/^Pause /, 'playing ');
+}
+// Nothing RepoPlay added may sit on top of these Play buttons.
+const uncoveredButtons = () => page.locator('.repoplay-play:visible').evaluateAll((bs) => bs.filter((b) => {
+  const r = b.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  const y = r.y + r.height / 2;
+  b.repoplayHit = hit ? `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 40)}@${Math.round(y)}` : 'nothing';
+  return y > 0 && y < innerHeight && !!hit && !!hit.closest('.repoplay, .repoplay-row, .repoplay-mini');
+}).map((b) => `${b.getAttribute('aria-label')} (under ${b.repoplayHit})`));
+
 const samples = [
   ['speech.mp3', 'audio'], ['speech.m4a', 'audio'], ['tone.wav', 'audio'], ['showcase.webm', 'video'],
   ['showcase.mp4', 'video'], ['showcase.mkv', 'video'], ['showcase.3gp', 'video'],
@@ -73,26 +115,62 @@ for (const [i, [name, kind]] of samples.entries()) {
   await check(`plays ${name} inline`, async () => {
     const btn = page.locator('.repoplay-play').nth(i);
     if (!(await btn.getAttribute('aria-label')).endsWith(name)) throw new Error(`button ${i} is ${await btn.getAttribute('aria-label')}`);
+    if (kind === 'audio') return playsAudio(btn);
     await btn.click();
-    const f = await ready(0);
-    if (kind === 'video' && !(await f.locator('video').evaluate((v) => v.videoWidth))) throw new Error('no picture');
-    const meta = await f.locator('#meta').textContent();
-    await btn.click(); // close it again
-    return meta;
+    try {
+      const f = await ready(0);
+      if (!(await f.locator('video').evaluate((v) => v.videoWidth))) throw new Error('no picture');
+      const hidden = await uncoveredButtons();
+      if (hidden.length) throw new Error(`the player covers: ${hidden.join(', ')}`);
+      return await f.locator('#meta').textContent();
+    } finally {
+      await btn.click(); // close it again
+    }
   });
 }
-await check('plays a direct raw.githubusercontent.com link', async () => {
-  const btn = page.locator('.repoplay-play').nth(7);
-  await btn.click();
-  await ready(0);
-  await page.screenshot({ path: join(OUT, 'samples-raw-link.png') });
-  await btn.click();
-});
-await check('samples page screenshot with players open', async () => {
-  for (const i of [0, 4]) await page.locator('.repoplay-play').nth(i).click();
-  await ready(0); await ready(1);
-  await page.locator('.repoplay-play').nth(0).scrollIntoViewIfNeeded();
+await check('plays a direct raw.githubusercontent.com link', async () => playsAudio(page.locator('.repoplay-play').nth(7)));
+await check('samples page screenshot with a control and a player open', async () => {
+  await page.locator('.repoplay-play').nth(0).click();
+  await page.locator('.repoplay-play').nth(4).click();
+  await miniReady(0); await ready(0);
+  const hidden = await uncoveredButtons();
+  if (hidden.length) throw new Error(`covered: ${hidden.join(', ')}`);
+  await page.locator('iframe.repoplay-mini').scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(OUT, 'samples-players.png') });
+  await minis().nth(0).locator('#stop').click();
+  await page.locator('.repoplay-play').nth(4).click();
+});
+
+await check('folder list: audio plays in its own row, video opens in a row below, nothing covered', async () => {
+  await page.goto(`https://github.com/${REPO}/tree/${REF}/docs/samples`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  // GitHub lists each name twice (narrow and wide windows); the wide one is shown here.
+  const visible = page.locator('tr.react-directory-row td[class*=large-screen] .repoplay-play');
+  await visible.nth(6).waitFor({ timeout: 30000 });
+  const n = await visible.count();
+  if (n !== 7) throw new Error(`expected 7 visible Play buttons (not README.md or recording), found ${n}`);
+  const heights = () => page.locator('tr.react-directory-row').evaluateAll((rows) => rows.map((r) => Math.round(r.getBoundingClientRect().height)).join(','));
+  const before = await heights();
+  const named = (name) => page.locator(`tr.react-directory-row td[class*=large-screen] .repoplay-play[aria-label="Play ${name}"]`);
+  // Audio: the control takes the button's place, in the same row.
+  await named('speech.mp3').click();
+  await miniReady(0);
+  const sameRow = await page.locator('iframe.repoplay-mini').evaluate((m) => !!m.closest('tr.react-directory-row'));
+  if (!sameRow) throw new Error('the control is not in the file\'s row');
+  if ((await heights()) !== before) throw new Error(`the rows changed height: ${before} → ${await heights()}`);
+  let hidden = await uncoveredButtons();
+  if (hidden.length) throw new Error(`with the control open, covered: ${hidden.join(', ')}`);
+  // Video: a row of its own, below its file's row.
+  await named('showcase.webm').click();
+  const f = await ready(0);
+  if (!(await f.locator('video').evaluate((v) => v.videoWidth))) throw new Error('no picture');
+  const below = await page.locator('tr.repoplay-row').evaluate((r) => !!r.previousElementSibling && r.previousElementSibling.textContent.includes('showcase.webm'));
+  if (!below) throw new Error('the video is not in a row under showcase.webm');
+  hidden = await uncoveredButtons();
+  if (hidden.length) throw new Error(`with the video open, covered: ${hidden.join(', ')}`);
+  await page.screenshot({ path: join(OUT, 'folder-list.png') });
+  await minis().nth(0).locator('#stop').click();
+  await named('showcase.webm').click();
+  return `${n} buttons; audio in its row, video in a row below`;
 });
 
 await check('file page: a player above an audio file, visible on screen', async () => {

@@ -1,0 +1,17 @@
+$ npx playwright test -g "folder list|one thing|in a README"   (before the inline controls)
+  ✘  1 tests/e2e/repoplay.spec.mjs:309:1 › in a folder list, Play turns into pause and stop controls in the same row, covering nothing (5.5s)
+  ✘  2 tests/e2e/repoplay.spec.mjs:335:1 › in a folder list, a video opens in a row of its own below its file (5.5s)
+  ✘  3 tests/e2e/repoplay.spec.mjs:350:1 › only one thing plays at a time (15.5s)
+  ✘  4 tests/e2e/repoplay.spec.mjs:362:1 › in a README, audio plays in place on the link's line; video opens below the line (5.6s)
+    Error: expect(locator).toHaveCount(expected) failed
+    Expected: 1
+    Received: 0
+    Error: expect(locator).toHaveCount(expected) failed
+    Expected: 1
+    Received: 0
+    TimeoutError: locator.waitFor: Timeout 15000ms exceeded.
+    Error: expect(locator).toHaveCount(expected) failed
+    Expected: 1
+    Received: 0
+  4 failed
+exit 1

@@ -27,7 +27,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "player.html"
+        "player.html",
+        "mini.html"
       ],
       "matches": [
         "https://github.com/*"

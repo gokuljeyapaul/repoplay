@@ -15,7 +15,10 @@ export async function launch(port, options = {}) {
     args: [
       `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,
       `--host-rules=MAP github.com 127.0.0.1:${port}, MAP raw.githubusercontent.com 127.0.0.1:${port}, MAP media.githubusercontent.com 127.0.0.1:${port}`,
-      '--ignore-certificate-errors', '--no-proxy-server', '--autoplay-policy=no-user-gesture-required',
+      '--ignore-certificate-errors', '--no-proxy-server',
+      // Chrome's default rule for sound. (Automated Chromium still lets sound start without a
+      // click, so the tests cannot prove that rule; see docs/evidence/1.0.0/summary.json.)
+      '--autoplay-policy=document-user-activation-required',
     ],
     ...options,
   });
@@ -57,4 +60,11 @@ export async function playerReady(page, nth = 0) {
     await page.waitForTimeout(100);
   }
   return player;
+}
+
+// Waits until the nth inline audio control (the small one that replaces a Play button) has its sound.
+export async function miniReady(page, nth = 0) {
+  const mini = page.frameLocator('iframe.repoplay-mini').nth(nth);
+  await mini.locator('#pill[data-state="ready"]').waitFor({ timeout: 15000 });
+  return mini;
 }

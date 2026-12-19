@@ -1,8 +1,10 @@
 /* RepoPlay page script. Runs on github.com only.
  *
  * - On the page of an audio or video file, shows a player above the file.
- * - Beside links to audio or video files in a repository, adds a small Play button that opens a
- *   player under the link.
+ * - Beside links to audio or video files in a repository (READMEs, folder lists, issues…), adds
+ *   a small Play button. For audio, the button turns into a small control in its place: play or
+ *   pause, stop, time. For video, a player opens below the line, or in a row of its own below a
+ *   table row, so it never covers anything.
  *
  * The file is fetched with your own GitHub sign-in, exactly as the page's "Raw" button would,
  * so private repositories work for you and for no one else. The bytes go straight to the
@@ -37,30 +39,49 @@
     return theme;
   }
 
-  const frames = new Map(); // nonce -> iframe, to size each frame to its player
+  // nonce -> { frame, onStop }: to size each frame to its content, close it, and pause the others.
+  const frames = new Map();
   window.addEventListener('message', (e) => {
     if (e.origin !== EXT_ORIGIN || !e.data || e.data.type !== 'repoplay-frame') return;
-    const frame = frames.get(e.data.nonce);
+    const entry = frames.get(e.data.nonce);
+    if (!entry || !entry.frame.isConnected) return frames.delete(e.data.nonce);
+    const { frame } = entry;
+    if (e.data.action === 'stop') return entry.onStop && entry.onStop();
+    if (e.data.action === 'playing') {
+      // One sound at a time: starting one pauses every other.
+      for (const [nonce, other] of frames) {
+        if (other === entry) continue;
+        if (!other.frame.isConnected) { frames.delete(nonce); continue; }
+        other.frame.contentWindow.postMessage({ type: 'repoplay', nonce, command: 'pause' }, EXT_ORIGIN);
+      }
+      return;
+    }
+    const w = Number(e.data.width);
+    if (w > 0 && w < 600) frame.style.width = w + 'px';
     const h = Number(e.data.height);
-    if (!frame || !frame.isConnected) return frames.delete(e.data.nonce);
     if (!(h > 0 && h < 2000)) return;
     // Snap to the player's first size (a click must not land on a moving button); animate later changes.
     if (frame.style.height) frame.classList.add('repoplay-sized');
     frame.style.height = h + 'px';
   });
 
+  // A frame showing the full player (page 'player') or the small inline control (page 'mini').
+  function makeFrame(info, kind, onStop) {
+    const nonce = crypto.randomUUID();
+    const frame = document.createElement('iframe');
+    frame.className = kind === 'mini' ? 'repoplay-mini' : 'repoplay-frame repoplay-' + info.kind;
+    frame.title = 'RepoPlay: ' + info.name;
+    frame.allow = 'autoplay; fullscreen';
+    frame.src = chrome.runtime.getURL(kind + '.html') + '#' + nonce;
+    frames.set(nonce, { frame, onStop });
+    frame.addEventListener('load', () => load(info, frame, nonce), { once: true });
+    return frame;
+  }
+
   function makePlayer(info) {
     const box = document.createElement('div');
     box.className = 'repoplay';
-    const nonce = crypto.randomUUID();
-    const frame = document.createElement('iframe');
-    frame.className = 'repoplay-frame repoplay-' + info.kind;
-    frame.title = 'RepoPlay: ' + info.name;
-    frame.allow = 'autoplay; fullscreen';
-    frame.src = chrome.runtime.getURL('player.html') + '#' + nonce;
-    frames.set(nonce, frame);
-    frame.addEventListener('load', () => load(info, frame, nonce), { once: true });
-    box.append(frame);
+    box.append(makeFrame(info, 'player'));
     return box;
   }
 
@@ -184,6 +205,48 @@
     return svg;
   }
 
+  // Audio: the Play button turns into a small control in the same place (play or pause, stop,
+  // time). Stop turns it back into the Play button.
+  function openMini(btn, info) {
+    const frame = makeFrame(info, 'mini', () => {
+      for (const [nonce, entry] of frames) if (entry.frame === frame) frames.delete(nonce);
+      frame.remove();
+      btn.hidden = false;
+      btn.focus();
+    });
+    // From the keyboard, focus follows into the control; a mouse click leaves it where it is.
+    if (btn.matches(':focus-visible')) {
+      frame.addEventListener('load', () => {
+        frame.focus();
+        const nonce = new URL(frame.src).hash.slice(1);
+        frame.contentWindow.postMessage({ type: 'repoplay', nonce, command: 'focus' }, EXT_ORIGIN);
+      }, { once: true });
+    }
+    btn.hidden = true;
+    btn.after(frame);
+  }
+
+  // Video: a player below the line the link is on. In a table (a folder list, or a table in a
+  // README) it goes in a row of its own under the link's row, since rows there have a fixed height
+  // and anything taller would spill over the rows below.
+  function placeVideo(btn, info) {
+    const box = makePlayer(info);
+    box.classList.add('repoplay-inline');
+    const tr = btn.closest('tr');
+    if (tr && tr.parentElement) {
+      const row = document.createElement('tr');
+      row.className = 'repoplay-row';
+      const td = document.createElement('td');
+      td.colSpan = 100;
+      td.append(box);
+      row.append(td);
+      tr.after(row);
+      return row;
+    }
+    placeAfterLine(btn, box);
+    return box;
+  }
+
   // Play buttons beside links to media files.
   function enhanceLinks(root) {
     for (const a of root.querySelectorAll('a[href]:not([data-repoplay])')) {
@@ -198,10 +261,11 @@
       btn.append(icon(), Object.assign(document.createElement('span'), { textContent: 'Play' }));
       btn.title = 'Play ' + info.name + ' here (RepoPlay)';
       btn.setAttribute('aria-label', 'Play ' + info.name);
-      btn.setAttribute('aria-expanded', 'false');
+      if (info.kind === 'video') btn.setAttribute('aria-expanded', 'false');
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (info.kind === 'audio') return openMini(btn, info);
         if (btn.repoplayBox && btn.repoplayBox.isConnected) {
           btn.repoplayBox.remove();
           btn.repoplayBox = null;
@@ -209,9 +273,7 @@
           btn.lastChild.textContent = 'Play';
           return;
         }
-        btn.repoplayBox = makePlayer(info);
-        btn.repoplayBox.classList.add('repoplay-inline');
-        placeAfterLine(btn, btn.repoplayBox);
+        btn.repoplayBox = placeVideo(btn, info);
         btn.setAttribute('aria-expanded', 'true');
         btn.lastChild.textContent = 'Close';
       });

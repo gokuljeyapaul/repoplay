@@ -27,7 +27,7 @@ const CSP = [
 ].join('; ');
 const FILES = {
   'audio/hello.mp3': 'hello.mp3', 'audio/tone.wav': 'tone.wav', 'video/clip.webm': 'clip.webm', 'video/showcase.webm': 'showcase.webm',
-  'video/clip.mkv': 'clip.mkv', 'audio/recording': 'hello.mp3', 'audio/lfs-take.mp3': 'hello.mp3', 'docs/data.bin': '../../package.json',
+  'video/clip.mkv': 'clip.mkv', 'media/clip.mkv': 'clip.mkv', 'media/clip.webm': 'clip.webm', 'media/hello.mp3': 'hello.mp3', 'media/tone.wav': 'tone.wav', 'media/showcase.webm': 'showcase.webm', 'media/interview.mp3': 'hello.mp3', 'audio/recording': 'hello.mp3', 'audio/lfs-take.mp3': 'hello.mp3', 'docs/data.bin': '../../package.json',
 };
 const LFS = new Set(['audio/lfs-take.mp3']); // served from media.githubusercontent.com
 const TOKEN = 'T0KEN';
@@ -61,7 +61,17 @@ const STYLE = `
   #content h1 { font-size: 24px; margin: 8px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--borderColor-default); }
   #content ul { padding-left: 2em; } #content li { margin: 4px 0; }
   a { color: var(--fgColor-accent); text-decoration: none; } a:hover { text-decoration: underline; }
-  .muted { color: var(--fgColor-muted); }`;
+  .muted { color: var(--fgColor-muted); }
+  /* GitHub's folder listing: a table of fixed-height rows. Each file name is there twice, one cell
+     for narrow windows and one for wide ones, and only one is shown. Content taller than a row
+     spills over the rows below it instead of making the row taller. */
+  .rp-dir { width: 100%; border-collapse: collapse; }
+  .rp-dir .react-directory-row-name-cell-large-screen { width: 65%; }
+  .rp-dir td { border-top: 1px solid var(--borderColor-default); padding: 0 16px; height: 40px; vertical-align: top; }
+  .rp-dir .react-directory-row-name-cell-small-screen { display: none; }
+  .react-directory-filename-column { display: flex; align-items: center; gap: 8px; height: 40px; }
+  .react-directory-truncate { white-space: nowrap; }
+  .rp-dir .commit { color: var(--fgColor-muted); line-height: 40px; white-space: nowrap; }`;
 
 const page = (title, body, theme = 'light') => `<!doctype html><html data-color-mode="${theme}" style="${THEMES[theme]}"><head><meta charset="utf-8"><title>${title}</title><style>${STYLE}</style></head>
 <body><header><a href="/me/private">me / private</a><span class="muted">test repository</span></header><main id="js-repo-pjax-container"><div id="repo-content-pjax-container">
@@ -121,6 +131,14 @@ export function startMock(port, certDir) {
       res.writeHead(302, { location: `${to}?token=${TOKEN}` });
       return res.end();
     }
+    const tree = /^\/me\/private\/tree\/main\/(media)$/.exec(url.pathname);
+    if (tree) {
+      const files = ['clip.mkv', 'clip.webm', 'hello.mp3', 'interview.mp3', 'notes.md', 'showcase.webm', 'tone.wav'];
+      const cell = (f, size, span) => `<td class="react-directory-row-name-cell-${size}-screen" colspan="${span}"><div class="react-directory-filename-column"><span class="muted">▫</span><div class="overflow-hidden"><div class="react-directory-filename-cell"><div class="react-directory-truncate"><a class="Link--primary" title="${f}" aria-label="${f}, (File)" href="/me/private/blob/main/media/${f}">${f}</a></div></div></div></div></td>`;
+      const rows = files.map((f, i) => `<tr class="react-directory-row" id="folder-row-${i}" data-file="${f}">${cell(f, 'small', 2)}${cell(f, 'large', 1)}<td class="commit">Add takes</td></tr>`).join('');
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP });
+      return res.end(page(tree[1], `<table class="rp-dir" aria-labelledby="folders-and-files"><tbody>${rows}</tbody></table>`, THEMES[url.searchParams.get('theme')] ? url.searchParams.get('theme') : 'light'));
+    }
     const blob = /^\/me\/private\/blob\/main\/(.+)$/.exec(url.pathname);
     if (blob) {
       const body = blob[1] === 'README.md'
@@ -130,7 +148,7 @@ export function startMock(port, certDir) {
             <li><a id="l-webm" href="/me/private/blob/main/video/clip.webm">clip.webm</a></li>
             <li><a id="l-md" href="/me/private/blob/main/docs/notes.md">notes.md</a></li>
             <li><a id="l-gone" href="/me/private/blob/main/audio/missing.mp3">missing.mp3</a></li>
-            <li><a id="l-mkv" href="/me/private/blob/main/video/clip.mkv">clip.mkv</a></li>
+            <li><a id="l-mkv" href="/me/private/blob/main/video/clip.mkv">clip.mkv</a> (screen capture)</li>
             <li><a id="l-lfs" href="/me/private/blob/main/audio/lfs-take.mp3">lfs-take.mp3</a> (Git LFS)</li>
             <li><a id="l-rawhost" href="https://raw.githubusercontent.com/me/private/main/audio/tone.wav?token=${TOKEN}">raw link to tone.wav</a></li>
             <li><a id="l-expired" href="https://raw.githubusercontent.com/me/private/main/audio/tone.wav?token=OLD">expired raw link</a></li>

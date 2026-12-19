@@ -92,6 +92,7 @@
     media.addEventListener('timeupdate', showTime);
     media.addEventListener('durationchange', showTime);
     for (const ev of ['play', 'pause', 'ended']) media.addEventListener(ev, showPlaying);
+    media.addEventListener('play', () => parentPost({ action: 'playing' })); // so the page can pause any other
     media.addEventListener('volumechange', () => {
       mute.setAttribute('aria-pressed', String(media.muted));
       mute.setAttribute('aria-label', media.muted ? 'Unmute' : 'Mute');
@@ -148,6 +149,7 @@
     if (e.origin !== 'https://github.com') return;
     const d = e.data;
     if (!d || d.type !== 'repoplay' || !nonce || d.nonce !== nonce) return;
+    if (d.command === 'pause') { if (media) media.pause(); return; }
     applyTheme(d.theme);
     if (typeof d.name === 'string' && d.name !== name) { name = d.name; nameEl.textContent = name; nameEl.title = name; }
     if (d.state === 'loading') {

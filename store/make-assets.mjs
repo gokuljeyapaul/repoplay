@@ -59,17 +59,27 @@ async function capture(selectorFrom, selectorTo, pad = 24, bottom = 6) {
 }
 await page.goto('https://github.com/login');
 
-// Light: a README with two players open, one playing.
-await page.goto('https://github.com/me/private/blob/main/README.md');
-await page.locator('#l-mp3 + .repoplay-play').click();
-await page.locator('#l-wav + .repoplay-play').click();
-await ready(0); await ready(1);
-await players().nth(1).locator('#play').click();
-await page.waitForTimeout(450);
-await players().nth(1).locator('#play').click();
-await players().nth(1).locator('#speed').click();
-const shotReadme = await capture('#content h1', 'iframe.repoplay-frame >> nth=1');
-const cardOnly = 'data:image/png;base64,' + (await page.locator('iframe.repoplay-frame').nth(1).screenshot()).toString('base64');
+// Light: a folder, with one recording playing in its row and a video open below its row.
+await page.goto('https://github.com/me/private/tree/main/media');
+const rowPlay = (file) => page.locator(`tr[data-file="${file}"] .react-directory-row-name-cell-large-screen .repoplay-play`);
+await rowPlay('showcase.webm').click();
+await ready(0);
+await players().nth(0).locator('video').evaluate((v) => { v.currentTime = 2.2; });
+await rowPlay('interview.mp3').click();
+const mini = page.frameLocator('iframe.repoplay-mini').nth(0);
+await mini.locator('#pill[data-state="ready"]').waitFor();
+await mini.locator('audio').evaluate((a) => { a.loop = true; if (a.paused) a.play(); });
+await page.waitForTimeout(500); // playing, so the time and the progress line have moved
+const shotReadme = await capture('.rp-dir', 'tr[data-file="tone.wav"]');
+
+// For the marquee: the player on an audio file's page, playing.
+await page.goto('https://github.com/me/private/blob/main/audio/tone.wav');
+await ready(0);
+await players().nth(0).locator('audio').evaluate((a) => { a.loop = true; a.currentTime = 0.35; });
+await players().nth(0).locator('#play').click();
+await page.waitForTimeout(250);
+await page.mouse.move(0, 0);
+const cardOnly = 'data:image/png;base64,' + (await page.locator('iframe.repoplay-frame').nth(0).screenshot()).toString('base64');
 
 // Dark: a video file page, part way through.
 await page.goto('https://github.com/me/private/blob/main/video/showcase.webm?theme=dark');
@@ -102,7 +112,7 @@ async function compose(file, width, height, html) {
   await p.close();
 }
 await compose('screenshot-1-1280x800.png', 1280, 800, slide('Press play. Right there on GitHub.',
-  'Audio and video in your repositories, private ones included. No downloads.', shotReadme, true));
+  'In folders and READMEs, private repositories included. Nothing to download.', shotReadme, true));
 await compose('screenshot-2-1280x800.png', 1280, 800, slide('Looks like GitHub. Light or dark.',
   'RepoPlay takes its colours from your GitHub theme, with speed, seek and full screen built in.', shotDark, false));
 

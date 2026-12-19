@@ -1,11 +1,13 @@
 > npm run check && npm test && npm run e2e && npm run build && npm run demo && npm run store-assets && npm run gate
-✔ the live check must have run fully and passed; on CI nothing may be skipped (0.61638ms)
+✔ the demo video must exist and be WebM (0.25187ms)
+✔ the live check must have run fully and passed; on CI nothing may be skipped (0.966292ms)
 ℹ tests 16
 ℹ pass 16
 ℹ fail 0
-  21 passed (15.6s)
+  25 passed (23.2s)
 > repoplay@1.0.0 gate
 unit tests: 16 of 16 passed
-browser tests: 21 of 21 passed
+browser tests: 25 of 25 passed
+demo video: 2.9 MB
 release gate passed for 1.0.0
 exit 0

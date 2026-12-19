@@ -1,0 +1,23 @@
+/* RepoPlay's colours, shared by the player and the inline control. The page sends GitHub's own
+   values as --rp-* (see content.js); these are the fallbacks, GitHub's light and dark defaults. */
+:root {
+  color-scheme: light;
+  --rp-bg: #ffffff; --rp-surface: #f6f8fa; --rp-fg: #1f2328; --rp-muted: #59636e;
+  --rp-border: #d1d9e0; --rp-track: #d1d9e0; --rp-accent: #1f883d; --rp-on-accent: #ffffff;
+  --rp-progress: #0969da; --rp-danger: #d1242f; --rp-focus: #0969da; --rp-hover: #eff2f5;
+}
+/* GitHub's dark defaults: used when the page is dark (or, with no page colours, the system is). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --rp-bg: #0d1117; --rp-surface: #151b23; --rp-fg: #f0f6fc; --rp-muted: #9198a1;
+  --rp-border: #3d444d; --rp-track: #3d444d; --rp-accent: #238636; --rp-on-accent: #ffffff;
+  --rp-progress: #4493f8; --rp-danger: #f85149; --rp-focus: #1f6feb; --rp-hover: #262c36;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --rp-bg: #0d1117; --rp-surface: #151b23; --rp-fg: #f0f6fc; --rp-muted: #9198a1;
+    --rp-border: #3d444d; --rp-track: #3d444d; --rp-accent: #238636; --rp-on-accent: #ffffff;
+    --rp-progress: #4493f8; --rp-danger: #f85149; --rp-focus: #1f6feb; --rp-hover: #262c36;
+  }
+}

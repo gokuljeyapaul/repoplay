@@ -1,16 +1,17 @@
 $ npm run live   (this machine: through an HTTPS proxy that blocks GitHub's stylesheet host)
 PASS samples page: a Play button beside each media link (8 buttons)
-PASS plays speech.mp3 inline (MP3 · 6 KB)
-PASS plays speech.m4a inline (M4A · 8 KB)
-PASS plays tone.wav inline (WAV · 16 KB)
+PASS plays speech.mp3 inline (playing speech.mp3)
+PASS plays speech.m4a inline (playing speech.m4a)
+PASS plays tone.wav inline (playing tone.wav)
 PASS plays showcase.webm inline (WEBM · 166 KB)
 PASS plays showcase.mp4 inline (MP4 · 82 KB)
 PASS plays showcase.mkv inline (MKV · 167 KB)
 PASS plays showcase.3gp inline (3GP · 82 KB)
-PASS plays a direct raw.githubusercontent.com link
-PASS samples page screenshot with players open
+PASS plays a direct raw.githubusercontent.com link (playing speech.mp3)
+PASS samples page screenshot with a control and a player open
+PASS folder list: audio plays in its own row, video opens in a row below, nothing covered (7 buttons; audio in its row, video in a row below)
 PASS file page: a player above an audio file, visible on screen (1264×66, 58px below the file's header, Play button clear)
 PASS theme: the player takes GitHub's own colours (not checked: GitHub's stylesheet did not load on this machine)
 PASS file page: a file with no extension is recognised from its first bytes (MP3 · 6 KB)
-13 of 13 live checks passed
+14 of 14 live checks passed
 exit 0

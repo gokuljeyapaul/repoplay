@@ -3,11 +3,12 @@
  "red": {
   "unit": "5 new tests failed on their assertions (placeholder functions), exit 1",
   "e2e": "3 new tests failed (expired-link message, sniffing, dark fallback), exit 1",
-  "e2e_header": "file page player under GitHub's header bar: frame top 93 < bar bottom 127 + 8, exit 1 (red-header-overlap.log)"
+  "e2e_header": "file page player under GitHub's header bar: frame top 93 < bar bottom 127 + 8, exit 1 (red-header-overlap.log)",
+  "e2e_inline_controls": "4 new browser tests (folder list audio in place, folder list video row, one at a time, README audio in place) failed on their assertions, exit 1 (red-inline-controls.log)"
  },
  "green": {
   "unit": "16 of 16",
-  "browser": "21 of 21",
+  "browser": "25 of 25",
   "verify_exit": 0
  },
  "live_github_com": {
@@ -21,7 +22,11 @@
   "on github.com with its stylesheet (CI), GitHub's absolutely drawn file header bar covered the top 34px of the file page player, Play button included; the player now goes at the top of GitHub's content section"
  ],
  "not_verified": [
-  "a real Git LFS file (pushing LFS objects is blocked from this machine); the real media.githubusercontent.com sends access-control-allow-origin: *"
+  "a real Git LFS file (pushing LFS objects is blocked from this machine); the real media.githubusercontent.com sends access-control-allow-origin: *",
+  "that real Chrome lets the inline control start sound from the Play click (automated Chromium allows sound without a click whatever the setting); if Chrome held it back, the control shows Play and one more click starts it"
  ],
- "verified_on_ci": "GitHub's colour variables: the player background equals --bgColor-muted rgb(246, 248, 250)"
+ "verified_on_ci": "GitHub's colour variables: the player background equals --bgColor-muted rgb(246, 248, 250)",
+ "found_by_owner_and_fixed": [
+  "in a folder list, players opened inside the file-name cell; GitHub's rows have a fixed height, so the player spilled over the rows below and covered their Play buttons, and its own Close button. Audio now plays in place of the button (pause, stop, time); video opens in a row of its own below; one thing plays at a time. The live check now covers the folder list."
+ ]
 }
