@@ -118,7 +118,12 @@ await check('file page: a player above an audio file, visible on screen', async 
   const x = pb.x + pb.width / 2, y = pb.y + pb.height / 2;
   const top = await page.evaluate(([x, y]) => {
     const e = document.elementFromPoint(x, y);
-    return e && e.classList.contains('repoplay-frame') ? '' : (e ? `${e.tagName.toLowerCase()}#${e.id}.${e.className}` : 'nothing');
+    if (e && e.classList.contains('repoplay-frame')) return '';
+    if (!e) return 'nothing';
+    const d = (n) => { const r = n.getBoundingClientRect(); const c = getComputedStyle(n); return `${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}.${String(n.className).slice(0, 60)} [${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}×${Math.round(r.height)} ${c.position} z${c.zIndex} pe:${c.pointerEvents}]`; };
+    const chain = []; for (let n = e; n && chain.length < 6; n = n.parentElement) chain.push(d(n));
+    const fr = document.querySelector('.repoplay-frame').getBoundingClientRect();
+    return `${chain.join(' < ')}; player at ${Math.round(fr.x)},${Math.round(fr.y)} ${Math.round(fr.width)}×${Math.round(fr.height)}; click at ${Math.round(x)},${Math.round(y)}; scrollY ${Math.round(scrollY)}`;
   }, [x, y]);
   if (top) throw new Error(`the Play button is covered by ${top}`);
   await page.mouse.click(x, y);
