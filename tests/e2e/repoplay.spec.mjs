@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { launch, playerReady, miniReady } from './harness.mjs';
+import { launch, playerReady, miniReady, PEAK } from './harness.mjs';
 
 const PORT = 8443 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 
@@ -333,6 +333,9 @@ test('in a folder list, Play turns into pause and stop controls in the same row,
   // It starts playing straight away: the click on Play was the request to play.
   const audio = mini.locator('audio');
   await expect.poll(() => audio.evaluate((a) => a.currentTime)).toBeGreaterThan(0);
+  // And it makes sound: the playing element's output is not silent.
+  await audio.evaluate((a) => { a.loop = true; });
+  expect(await audio.evaluate(PEAK)).toBeGreaterThan(0.02);
   expect(await heights()).toEqual(before);
   expect(await uncovered(page.locator('iframe.repoplay-mini'))).toBe(true);
   expect(await uncovered(rowButton(page, 'tone.wav'))).toBe(true);

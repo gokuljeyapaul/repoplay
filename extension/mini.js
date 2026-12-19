@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
   const pill = $('pill'), toggleBtn = $('toggle'), stopBtn = $('stop'), time = $('time'), status = $('status'), fill = $('fill');
   const THEME_KEYS = ['bg', 'surface', 'fg', 'muted', 'border', 'track', 'accent', 'on-accent', 'progress', 'danger', 'focus', 'hover'];
-  let media = null, url = null, name = '';
+  let media = null, url = null, name = '', held = false;
 
   const fmtTime = (s, tenths) => {
     if (!isFinite(s)) return '0:00';
@@ -43,7 +43,8 @@
 
   function showTime() {
     const d = media.duration, t = media.currentTime, short = isFinite(d) && d < 10;
-    time.textContent = `${fmtTime(t, short)} / ${fmtTime(d, short)}`;
+    // If Chrome held back the sound until a click in here, say so rather than sit at 0:00.
+    time.textContent = held && media.paused && !t ? 'Press ▶ to play' : `${fmtTime(t, short)} / ${fmtTime(d, short)}`;
     fill.style.width = (isFinite(d) && d > 0 ? (t / d) * 100 : 0).toFixed(2) + '%';
   }
   function showPlaying() {
@@ -70,7 +71,7 @@
     media.addEventListener('loadedmetadata', () => { setState('ready', ''); showTime(); showPlaying(); });
     media.addEventListener('timeupdate', showTime);
     media.addEventListener('durationchange', showTime);
-    media.addEventListener('play', () => { showPlaying(); post({ action: 'playing' }); });
+    media.addEventListener('play', () => { held = false; showPlaying(); post({ action: 'playing' }); });
     for (const ev of ['pause', 'ended']) media.addEventListener(ev, showPlaying);
     media.addEventListener('error', () => {
       const why = `Chrome can’t play this ${label} file (${fmtSize(d.buffer.byteLength)}). Use GitHub’s Raw button to download it.`;
@@ -80,7 +81,7 @@
     media.src = url;
     pill.append(media);
     // Pressing Play opened this control, so play. If Chrome holds it back, the button shows Play.
-    media.play().catch(() => {});
+    media.play().catch(() => { held = true; if (pill.dataset.state === 'ready') showTime(); });
   }
 
   toggleBtn.addEventListener('click', toggle);

@@ -65,6 +65,27 @@ await check('samples page: a Play button beside each media link', async () => {
   return `${n} buttons`;
 });
 
+// How loud the sound coming out of a playing audio or video element is: its loudest sample over
+// about 0.8 s, from 0 (silence) to 1. Measured from the element's own output stream.
+const PEAK = (m) => new Promise((resolve) => {
+  const stream = m.captureStream();
+  if (!stream.getAudioTracks().length) return resolve(0); // no sound track at all
+  const ctx = new AudioContext();
+  const an = ctx.createAnalyser();
+  an.fftSize = 2048;
+  ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  let peak = 0;
+  ctx.resume().then(() => {
+    const end = performance.now() + 800;
+    const tick = () => {
+      an.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      if (performance.now() < end) setTimeout(tick, 40); else { ctx.close(); resolve(Math.round(peak * 1000) / 1000); }
+    };
+    tick();
+  });
+});
 const minis = () => page.frameLocator('iframe.repoplay-mini');
 async function miniReady(nth) {
   const f = minis().nth(nth);
@@ -91,12 +112,15 @@ async function playsAudio(btn) {
     for (let i = 0; i < 30 && !(t > 0); i++) { await page.waitForTimeout(100); t = await audio.evaluate((a) => a.currentTime); }
     if (!(t > 0)) throw new Error('the audio did not start');
   }
+  await audio.evaluate((a) => { a.loop = true; });
+  const peak = await audio.evaluate(PEAK);
+  if (!(peak > 0.02)) throw new Error(`it plays, but no sound comes out (peak ${peak})`);
   const covered = await page.locator('iframe.repoplay-mini').evaluate((el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return hit === el ? '' : (hit ? hit.tagName + '.' + hit.className : 'nothing'); });
   if (covered) throw new Error(`the control is covered by ${covered}`);
   const label = await f.locator('#toggle').getAttribute('aria-label');
   await f.locator('#stop').click();
   await page.locator('iframe.repoplay-mini').waitFor({ state: 'detached', timeout: 5000 });
-  return label.replace(/^Pause /, 'playing ');
+  return `${label.replace(/^Pause /, 'playing ')}, sound peak ${peak}`;
 }
 // Nothing RepoPlay added may sit on top of these Play buttons.
 const uncoveredButtons = () => page.locator('.repoplay-play:visible').evaluateAll((bs) => bs.filter((b) => {
@@ -108,7 +132,7 @@ const uncoveredButtons = () => page.locator('.repoplay-play:visible').evaluateAl
 }).map((b) => `${b.getAttribute('aria-label')} (under ${b.repoplayHit})`));
 
 const samples = [
-  ['speech.mp3', 'audio'], ['speech.m4a', 'audio'], ['tone.wav', 'audio'], ['showcase.webm', 'video'],
+  ['melody.mp3', 'audio'], ['melody.m4a', 'audio'], ['tone.wav', 'audio'], ['showcase.webm', 'video'],
   ['showcase.mp4', 'video'], ['showcase.mkv', 'video'], ['showcase.3gp', 'video'],
 ];
 for (const [i, [name, kind]] of samples.entries()) {
@@ -122,7 +146,15 @@ for (const [i, [name, kind]] of samples.entries()) {
       if (!(await f.locator('video').evaluate((v) => v.videoWidth))) throw new Error('no picture');
       const hidden = await uncoveredButtons();
       if (hidden.length) throw new Error(`the player covers: ${hidden.join(', ')}`);
-      return await f.locator('#meta').textContent();
+      await f.locator('#play').click();
+      const video = f.locator('video');
+      await video.evaluate((v) => { v.loop = true; });
+      let t = 0;
+      for (let k = 0; k < 30 && !(t > 0); k++) { await page.waitForTimeout(100); t = await video.evaluate((v) => v.currentTime); }
+      if (!(t > 0)) throw new Error('the video did not start');
+      const peak = await video.evaluate(PEAK);
+      if (!(peak > 0.02)) throw new Error(`it plays, but no sound comes out (peak ${peak})`);
+      return `${await f.locator('#meta').textContent()}, sound peak ${peak}`;
     } finally {
       await btn.click(); // close it again
     }
@@ -152,7 +184,7 @@ await check('folder list: audio plays in its own row, video opens in a row below
   const before = await heights();
   const named = (name) => page.locator(`tr.react-directory-row td[class*=large-screen] .repoplay-play[aria-label="Play ${name}"]`);
   // Audio: the control takes the button's place, in the same row.
-  await named('speech.mp3').click();
+  await named('melody.mp3').click();
   await miniReady(0);
   const sameRow = await page.locator('iframe.repoplay-mini').evaluate((m) => !!m.closest('tr.react-directory-row'));
   if (!sameRow) throw new Error('the control is not in the file\'s row');
@@ -174,7 +206,7 @@ await check('folder list: audio plays in its own row, video opens in a row below
 });
 
 await check('file page: a player above an audio file, visible on screen', async () => {
-  await open(`${BASE}/speech.mp3`);
+  await open(`${BASE}/melody.mp3`);
   const f = await ready(0);
   const frame = page.locator('iframe.repoplay-frame').first();
   if (!(await frame.isVisible())) throw new Error('the player is in the page but not visible');

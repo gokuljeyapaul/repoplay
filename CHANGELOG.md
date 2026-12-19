@@ -10,5 +10,6 @@ First public release.
 - Direct `raw.githubusercontent.com` links, including private ones with a token, and Git LFS files on `media.githubusercontent.com`.
 - Files with no extension, or a generic one like `.bin`, are recognised from their first 64 bytes on their own page.
 - A player that looks like GitHub, light or dark: play and pause, seek, speed, mute, full screen, keyboard control; download progress and plain error messages.
+- If Chrome holds back sound until a click, the inline control says "Press ▶ to play" instead of sitting at 0:00.
 - On a file page the player sits just below GitHub's file header (Raw, Copy, Download), clear of it.
 - No permissions, no background script, no storage, nothing sent anywhere but GitHub's own hosts.

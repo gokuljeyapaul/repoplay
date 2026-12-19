@@ -68,3 +68,25 @@ export async function miniReady(page, nth = 0) {
   await mini.locator('#pill[data-state="ready"]').waitFor({ timeout: 15000 });
   return mini;
 }
+
+// How loud the sound coming out of a playing audio or video element is: its loudest sample over
+// about 0.8 s, from 0 (silence) to 1. Measured from the element's own output stream.
+export const PEAK = (m) => new Promise((resolve) => {
+  const stream = m.captureStream();
+  if (!stream.getAudioTracks().length) return resolve(0); // no sound track at all
+  const ctx = new AudioContext();
+  const an = ctx.createAnalyser();
+  an.fftSize = 2048;
+  ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  let peak = 0;
+  ctx.resume().then(() => {
+    const end = performance.now() + 800;
+    const tick = () => {
+      an.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      if (performance.now() < end) setTimeout(tick, 40); else { ctx.close(); resolve(Math.round(peak * 1000) / 1000); }
+    };
+    tick();
+  });
+});
