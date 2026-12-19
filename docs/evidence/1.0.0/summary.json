@@ -1,8 +1,27 @@
 {
-  "version": "1.0.0",
-  "red": { "unit": "5 new tests failed on their assertions (placeholder functions), exit 1", "e2e": "3 new tests failed (expired-link message, sniffing, dark fallback), exit 1" },
-  "green": { "unit": "16 of 16", "browser": "20 of 20", "verify_exit": 0 },
-  "live_github_com": { "checks": "13 of 13", "where": "this development machine, through a proxy that blocks GitHub's stylesheet host, so the theme check could not compare colours here; on CI it must", "repo": "gokuljeyapaul/repoplay docs/samples" },
-  "found_by_live_check_and_fixed": ["player turned dark on a page whose background read as transparent", "inline players squeezed inside narrow table cells"],
-  "not_verified": ["a real Git LFS file (pushing LFS objects is blocked from this machine); the real media.githubusercontent.com sends access-control-allow-origin: *", "GitHub's colour variable names on real github.com (checked by the CI live job)"]
+ "version": "1.0.0",
+ "red": {
+  "unit": "5 new tests failed on their assertions (placeholder functions), exit 1",
+  "e2e": "3 new tests failed (expired-link message, sniffing, dark fallback), exit 1",
+  "e2e_header": "file page player under GitHub's header bar: frame top 93 < bar bottom 127 + 8, exit 1 (red-header-overlap.log)"
+ },
+ "green": {
+  "unit": "16 of 16",
+  "browser": "21 of 21",
+  "verify_exit": 0
+ },
+ "live_github_com": {
+  "checks": "13 of 13",
+  "where": "this development machine, through a proxy that blocks GitHub's stylesheet host, so the theme check could not compare colours here; on CI it must",
+  "repo": "gokuljeyapaul/repoplay docs/samples"
+ },
+ "found_by_live_check_and_fixed": [
+  "player turned dark on a page whose background read as transparent",
+  "inline players squeezed inside narrow table cells",
+  "on github.com with its stylesheet (CI), GitHub's absolutely drawn file header bar covered the top 34px of the file page player, Play button included; the player now goes at the top of GitHub's content section"
+ ],
+ "not_verified": [
+  "a real Git LFS file (pushing LFS objects is blocked from this machine); the real media.githubusercontent.com sends access-control-allow-origin: *"
+ ],
+ "verified_on_ci": "GitHub's colour variables: the player background equals --bgColor-muted rgb(246, 248, 250)"
 }

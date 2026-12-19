@@ -283,3 +283,18 @@ test('an inline player goes below the rest of the line, not in the middle of it'
   expect(order.at(-1)).toBe('repoplay repoplay-inline');
   expect(order.slice(-2)).toEqual(['(Git LFS)', 'repoplay repoplay-inline']);
 });
+
+test('the file page player sits below GitHub\'s file header, with nothing over its Play button', async ({ page }) => {
+  await signIn(page);
+  await page.goto('https://github.com/me/private/blob/main/audio/hello.mp3');
+  await playerReady(page, 0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const r = await page.evaluate(() => {
+    const bar = document.querySelector('#repos-sticky-header').lastElementChild.getBoundingClientRect();
+    const frame = document.querySelector('.repoplay-page iframe').getBoundingClientRect();
+    const hit = document.elementFromPoint(frame.x + 30, frame.y + frame.height / 2);
+    return { barBottom: bar.bottom, frameTop: frame.top, hit: hit && hit.className };
+  });
+  expect(r.frameTop).toBeGreaterThanOrEqual(r.barBottom + 8);
+  expect(r.hit).toContain('repoplay-frame');
+});

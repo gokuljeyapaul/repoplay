@@ -1,0 +1,6 @@
+$ npx playwright test -g "below GitHub"   (old placement: right after the sticky header)
+  ✘  1 tests/e2e/repoplay.spec.mjs:287:1 › the file page player sits below GitHub's file header, with nothing over its Play button (717ms)
+    Expected: >= 135
+    Received:    93
+  1 failed
+exit 1

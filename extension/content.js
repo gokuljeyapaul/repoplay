@@ -132,7 +132,15 @@
     if (!anchor) return;
     pageBox = makePlayer(info);
     pageBox.classList.add('repoplay-page');
-    anchor.after(pageBox);
+    // GitHub draws the file's header bar (Raw, Copy, Download) absolutely inside a zero-height
+    // sticky element, and its content section keeps clear of the bar with a top margin. So the
+    // player goes at the top of that section; right after the sticky element it would sit under the bar.
+    let section = null;
+    for (let n = anchor.nextElementSibling; n && !section; n = n.nextElementSibling) {
+      if (/blobContentWrapper/.test(n.className)) section = n.querySelector(':scope > section') || n;
+    }
+    if (section) section.prepend(pageBox);
+    else anchor.after(pageBox);
   }
   // Fetches only the first 64 bytes (a range request), and recognises the format from them.
   async function sniffFile(file) {

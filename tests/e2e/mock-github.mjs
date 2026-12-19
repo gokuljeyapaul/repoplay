@@ -48,8 +48,16 @@ const STYLE = `
     border-bottom: 1px solid var(--borderColor-default); }
   header a { color: var(--fgColor-default); font-weight: 600; text-decoration: none; }
   #repo-content-pjax-container { max-width: 1012px; margin: 24px auto; padding: 0 24px; }
-  #repos-sticky-header { font-size: 16px; font-weight: 600; padding: 4px 0 4px; }
-  #content { border: 1px solid var(--borderColor-default); border-radius: 6px; padding: 16px 32px; }
+  /* GitHub's file view: the header bar (file name, Raw, Copy, Download) is drawn absolutely inside a
+     zero-height sticky element, and the content below keeps clear of it with a 46px top margin. */
+  .blobContainer { position: relative; display: flow-root; } /* a flex item on GitHub: margins stay inside */
+  #repos-sticky-header { position: sticky; top: 0; z-index: 4; height: 0; }
+  .rp-mock-headerbar { position: absolute; top: 0; left: 0; right: 0; height: 46px; box-sizing: border-box; display: flex;
+    align-items: center; justify-content: space-between; padding: 8px 16px; font-size: 14px; font-weight: 600;
+    background: var(--bgColor-muted); border: 1px solid var(--borderColor-default); border-radius: 6px 6px 0 0; }
+  .rp-mock-headerbar .muted { font-weight: 400; font-size: 12px; }
+  .blobContentSection { margin-top: 46px; }
+  #content { border: 1px solid var(--borderColor-default); border-top: 0; border-radius: 0 0 6px 6px; padding: 16px 32px; }
   #content h1 { font-size: 24px; margin: 8px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--borderColor-default); }
   #content ul { padding-left: 2em; } #content li { margin: 4px 0; }
   a { color: var(--fgColor-accent); text-decoration: none; } a:hover { text-decoration: underline; }
@@ -57,7 +65,8 @@ const STYLE = `
 
 const page = (title, body, theme = 'light') => `<!doctype html><html data-color-mode="${theme}" style="${THEMES[theme]}"><head><meta charset="utf-8"><title>${title}</title><style>${STYLE}</style></head>
 <body><header><a href="/me/private">me / private</a><span class="muted">test repository</span></header><main id="js-repo-pjax-container"><div id="repo-content-pjax-container">
-<div id="repos-sticky-header"><span data-testid="breadcrumbs-filename">${title}</span></div><div id="content">${body}</div></div></main>
+<div class="container blobContainer"><div id="repos-sticky-header" class="react-blob-view-header-sticky"><div class="rp-mock-headerbar"><span data-testid="breadcrumbs-filename">${title}</span><span class="muted">Raw · Copy · Download</span></div></div>
+<div class="blobContentWrapper"><section class="blobContentSection"><div id="content">${body}</div></section></div></div></div></main>
 <script>
   // GitHub swaps page content without a full load; the tests use this to do the same.
   window.softNavigate = (url, title, html) => { history.pushState({}, '', url); document.querySelector('[data-testid=breadcrumbs-filename]').textContent = title; document.getElementById('content').innerHTML = html; };

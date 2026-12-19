@@ -102,12 +102,15 @@ await check('file page: a player above an audio file, visible on screen', async 
   if (!(await frame.isVisible())) throw new Error('the player is in the page but not visible');
   const box = await frame.boundingBox();
   if (!box || box.height < 40 || box.width < 200) throw new Error(`the player is ${box ? `${box.width}×${box.height}` : 'not laid out'}`);
-  // Between the file's header bar (Raw, Copy, Download) and the file's content.
+  // Below the file's header bar (Raw, Copy, Download), at the top of the file's content.
   const place = await page.evaluate(() => {
     const p = document.querySelector('.repoplay-page');
-    return { before: p.previousElementSibling && p.previousElementSibling.id, after: p.nextElementSibling && p.nextElementSibling.className };
+    const bar = document.getElementById('repos-sticky-header');
+    const barBottom = Math.max(...[...bar.querySelectorAll('*')].map((n) => n.getBoundingClientRect().bottom), bar.getBoundingClientRect().bottom);
+    return { inContent: !!p.closest('[class*=blobContentWrapper]'), gap: Math.round(p.querySelector('iframe').getBoundingClientRect().top - barBottom) };
   });
-  if (place.before !== 'repos-sticky-header' || !/blobContent/.test(place.after || '')) throw new Error(`the player is between ${place.before} and ${place.after}`);
+  if (!place.inContent) throw new Error('the player is not in the file\'s content area');
+  if (place.gap < 4) throw new Error(`the player's top is ${-place.gap}px under GitHub's file header`);
   // Click the way a person would: with the player in the middle of the screen and nothing of
   // GitHub's (such as its sticky file header) on top of the Play button.
   await frame.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -138,7 +141,7 @@ await check('file page: a player above an audio file, visible on screen', async 
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(OUT, 'file-page.png') });
-  return `${Math.round(box.width)}×${Math.round(box.height)}, between the file's header and its content`;
+  return `${Math.round(box.width)}×${Math.round(box.height)}, ${place.gap}px below the file's header, Play button clear`;
 });
 
 await check('theme: the player takes GitHub\'s own colours', async () => {
