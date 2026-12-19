@@ -108,9 +108,26 @@ await check('file page: a player above an audio file, visible on screen', async 
     return { before: p.previousElementSibling && p.previousElementSibling.id, after: p.nextElementSibling && p.nextElementSibling.className };
   });
   if (place.before !== 'repos-sticky-header' || !/blobContent/.test(place.after || '')) throw new Error(`the player is between ${place.before} and ${place.after}`);
-  await f.locator('#play').click();
-  await page.waitForTimeout(400);
-  await page.evaluate(() => document.getElementById('repos-sticky-header').scrollIntoView({ block: 'start' }));
+  // Click the way a person would: with the player in the middle of the screen and nothing of
+  // GitHub's (such as its sticky file header) on top of the Play button.
+  await frame.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  const fb = await frame.boundingBox();
+  const pb = await f.locator('#play').boundingBox();
+  if (!fb || !pb) throw new Error('the Play button is not laid out');
+  const x = pb.x + pb.width / 2, y = pb.y + pb.height / 2;
+  const top = await page.evaluate(([x, y]) => {
+    const e = document.elementFromPoint(x, y);
+    return e && e.classList.contains('repoplay-frame') ? '' : (e ? `${e.tagName.toLowerCase()}#${e.id}.${e.className}` : 'nothing');
+  }, [x, y]);
+  if (top) throw new Error(`the Play button is covered by ${top}`);
+  await page.mouse.click(x, y);
+  const media = f.locator('audio, video').first();
+  let t = 0;
+  for (let i = 0; i < 30 && !(t > 0); i++) { await page.waitForTimeout(100); t = await media.evaluate((m) => m.currentTime); }
+  if (!(t > 0)) throw new Error('clicking Play did not start the audio');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
   await page.screenshot({ path: join(OUT, 'file-page.png') });
   return `${Math.round(box.width)}×${Math.round(box.height)}, between the file's header and its content`;
 });
