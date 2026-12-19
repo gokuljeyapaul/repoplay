@@ -6,6 +6,6 @@ export default defineConfig({
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   workers: 2,
-  reporter: [['list']],
+  reporter: [['list'], ['junit', { outputFile: 'results/e2e.xml' }]],
   use: { trace: 'off' },
 });

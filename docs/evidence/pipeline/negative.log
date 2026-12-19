@@ -1,0 +1,9 @@
+$ node scripts/check-release.mjs --results <one failed browser test> --demo <no video> --zip dist/repoplay-0.1.0.zip
+unit tests: 9 of 9 passed
+browser tests: 6 of 7 passed
+package: 11 files, Chrome Web Store rules checked
+release gate FAILED:
+- browser tests: 1 failed, 0 errored
+- demo video: missing
+- demo: demo-steps.md missing
+exit 1

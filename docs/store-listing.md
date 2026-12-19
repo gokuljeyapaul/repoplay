@@ -33,5 +33,8 @@ Open source: https://github.com/gokuljeyapaul/repoplay
 
 ## Assets
 
-- Icon: `extension/icons/128.png`.
-- Screenshots (1280×800): take them on real GitHub after loading the unpacked extension.
+Made by `npm run store-assets` (and the **store images** job, attached to each draft release) from `store/logo.svg`:
+
+- Store icon: `icon-128.png` (128×128, artwork 96×96).
+- Small promo tile: `promo-small-440x280.png`. Marquee: `promo-marquee-1400x560.png`.
+- Screenshots: `screenshot-1-1280x800.png`, `screenshot-2-1280x800.png`, captured from RepoPlay running on the test stand-in. Replace them with screenshots from real github.com when you have them.

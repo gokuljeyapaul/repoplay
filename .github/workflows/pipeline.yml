@@ -1,0 +1,145 @@
+name: pipeline
+# 1. tests         unit + browser tests (real Chromium with the extension loaded)
+# 2. demo          records a captioned demo video for a person to watch
+# 3. release       gate: checks 1 and 2, builds the Web Store zip and checks it against
+#                  the store's package rules; on main, for a version not yet published,
+#                  drafts a GitHub release for a person to vet and publish
+# 4. store-images  for a version not yet published: logo, icon, promo tiles, screenshots,
+#                  checked against the store's sizes, attached to the draft release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: tests (unit + browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm test
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-results, path: results/, if-no-files-found: error }
+
+  demo:
+    name: demo video
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run demo
+      - uses: actions/upload-artifact@v4
+        with: { name: demo-video, path: demo-output/, if-no-files-found: error, retention-days: 30 }
+
+  release:
+    name: release gate
+    needs: [tests, demo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      unreleased: ${{ steps.version.outputs.unreleased }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: test-results, path: gate/results }
+      - uses: actions/download-artifact@v4
+        with: { name: demo-video, path: gate/demo }
+      - name: Version and release state
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          state=$(gh release view "v$v" --json isDraft -q .isDraft 2>/dev/null || echo none)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          # unreleased = no published release for this version yet (none, or only a draft)
+          echo "unreleased=$([ "$state" = false ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+          echo "RepoPlay $v, release: $state"
+      - run: npm run build
+      - name: Check tests, demo video and Web Store package rules
+        run: |
+          set -o pipefail
+          node scripts/check-release.mjs --results gate/results --demo gate/demo --zip "dist/repoplay-${{ steps.version.outputs.version }}.zip" | tee gate.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: extension-zip, path: dist/*.zip, if-no-files-found: error }
+      - name: Draft the release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.version.outputs.unreleased == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+          STATE: ${{ steps.version.outputs.state }}
+        run: |
+          cp gate/demo/repoplay-demo.webm gate/demo/demo-steps.md dist/
+          (cd dist && sha256sum "repoplay-$V.zip" > SHA256SUMS.txt)
+          {
+            echo "RepoPlay $V, built from $GITHUB_SHA. Draft: publish it after a person has checked it."
+            echo
+            echo '### Checked automatically'
+            sed 's/^/- /' gate.txt
+            echo
+            echo '### Before you publish'
+            echo '1. Watch `repoplay-demo.webm` with `demo-steps.md` beside it.'
+            echo '2. Load the zip unpacked in Chrome and try a private file on github.com.'
+            echo '3. Publish this release, then upload the zip and the store images in the Chrome Web Store dashboard.'
+          } > notes.md
+          files="dist/repoplay-$V.zip dist/SHA256SUMS.txt dist/repoplay-demo.webm dist/demo-steps.md"
+          if [ "$STATE" = none ]; then
+            gh release create "v$V" --draft --title "RepoPlay $V" --target "$GITHUB_SHA" --notes-file notes.md $files
+          else
+            gh release edit "v$V" --target "$GITHUB_SHA" --notes-file notes.md
+            gh release upload "v$V" --clobber $files
+          fi
+
+  store-images:
+    name: store images
+    needs: release
+    if: needs.release.outputs.unreleased == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run store-assets
+      - name: Check store image sizes and formats
+        run: node scripts/check-release.mjs --store dist/store
+      - uses: actions/upload-artifact@v4
+        with: { name: store-images, path: dist/store/, if-no-files-found: error }
+      - name: Attach to the draft release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.release.outputs.version }}
+        run: |
+          (cd dist/store && zip -q -r "../repoplay-$V-store-images.zip" .)
+          gh release upload "v$V" --clobber "dist/repoplay-$V-store-images.zip" dist/store/*.png dist/store/logo.svg

@@ -1,38 +1,19 @@
-import { test as base, chromium, expect } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { startMock } from './mock-github.mjs';
+import { test as base, expect } from '@playwright/test';
+import { launch } from './harness.mjs';
 
-const EXT = new URL('../../extension/', import.meta.url).pathname;
 const PORT = 8443 + Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 
 // A real Chromium with RepoPlay loaded, talking to the local stand-in for GitHub.
 const test = base.extend({
-  mock: async ({}, use) => {
-    const m = await startMock(PORT, join(tmpdir(), 'repoplay-cert'));
-    await use(m);
-    m.server.close();
+  run: async ({}, use) => {
+    const run = await launch(PORT);
+    run.context.requests = [];
+    run.context.on('request', (r) => run.context.requests.push(new URL(r.url())));
+    await use(run);
+    await run.close();
   },
-  context: async ({ mock }, use) => {
-    const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'repoplay-')), {
-      channel: 'chromium',
-      args: [
-        `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,
-        `--host-rules=MAP github.com 127.0.0.1:${PORT}, MAP raw.githubusercontent.com 127.0.0.1:${PORT}`,
-        '--ignore-certificate-errors', '--no-proxy-server', '--autoplay-policy=no-user-gesture-required',
-      ],
-    });
-    const requests = [];
-    ctx.on('request', (r) => requests.push(new URL(r.url())));
-    ctx.requests = requests;
-    await use(ctx);
-    await ctx.close();
-  },
-  page: async ({ context }, use) => {
-    const page = context.pages()[0] ?? (await context.newPage());
-    await use(page);
-  },
+  context: async ({ run }, use) => use(run.context),
+  page: async ({ run }, use) => use(run.page),
 });
 
 const signIn = (page) => page.goto('https://github.com/login');

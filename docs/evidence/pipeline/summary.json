@@ -1,0 +1,6 @@
+{
+  "change": "pipeline: tests, demo video, release gate with draft release, store images",
+  "local": { "verify_exit": 0, "unit": "9 of 9", "browser": "7 of 7", "demo_video_mb": 0.9, "store_images": "5 PNG + logo.svg, sizes checked" },
+  "negative": { "failed_browser_test_and_missing_video": "gate exit 1, all three problems listed" },
+  "not_verified_here": ["the workflow on GitHub (checked after push)", "store acceptance of the images (checked by sizes and formats only)"]
+}

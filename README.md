@@ -46,10 +46,37 @@ RepoPlay collects nothing. See [PRIVACY.md](PRIVACY.md).
 ```sh
 npm ci
 npx playwright install chromium
-npm run verify   # manifest check, unit tests, browser tests, zip in dist/
+npm run verify   # everything below, in order
 ```
 
-The browser tests load the real extension in Chromium against a local HTTPS stand-in for github.com (`tests/e2e/mock-github.mjs`), including a private repository behind a sign-in cookie.
+| Command | What it does |
+|---|---|
+| `npm run check` | Manifest: no permissions, every file present, version matches `package.json` |
+| `npm test` | Unit tests (JUnit report in `results/unit.xml`) |
+| `npm run e2e` | Browser tests: the real extension in Chromium (report in `results/e2e.xml`) |
+| `npm run build` | The Web Store zip, `dist/repoplay-<version>.zip` |
+| `npm run demo` | A captioned demo video, `demo-output/repoplay-demo.webm`, plus `demo-steps.md` saying what to look for at each moment |
+| `npm run store-assets` | Store images in `dist/store/` (add `-- --icons` to also redraw the extension icons from `store/logo.svg`) |
+| `npm run gate` | The release gate: test results, demo video, store package rules, store image sizes |
+
+The browser tests, demo and screenshots run against a local HTTPS stand-in for github.com (`tests/e2e/mock-github.mjs`), including a private repository behind a sign-in cookie.
+
+## Releasing
+
+`.github/workflows/pipeline.yml` runs on every push and pull request:
+
+1. **tests**: unit and browser tests.
+2. **demo video**: records the demo, kept for 30 days as the `demo-video` artifact.
+3. **release gate**: checks the test results (tests ran, none failed or skipped) and that the demo video exists, builds the zip and checks it against the Chrome Web Store package rules.
+4. **store images**: logo, store icon, promo tiles and screenshots, checked against the store's sizes. Runs only while the version is unpublished.
+
+When `version` in `package.json` and `extension/manifest.json` is new, a push to `main` makes a **draft** GitHub release `v<version>` with the zip, its checksum, the demo video and the store images. Nothing is public until a person:
+
+1. watches the demo video with `demo-steps.md`,
+2. loads the zip in Chrome and tries it on real github.com,
+3. publishes the draft, and uploads the zip and images in the Chrome Web Store dashboard.
+
+To release a new version, raise the version in both `package.json` and `extension/manifest.json` (`npm run check` fails if they differ).
 
 ## Licence
 

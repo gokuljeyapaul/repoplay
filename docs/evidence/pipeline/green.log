@@ -1,0 +1,93 @@
+$ npm run verify
+
+> repoplay@0.1.0 verify
+> npm run check && npm test && npm run e2e && npm run build && npm run demo && npm run store-assets && npm run gate
+
+
+> repoplay@0.1.0 check
+> node scripts/check-manifest.mjs
+
+manifest ok: RepoPlay 0.1.0, 8 files, no permissions
+
+> repoplay@0.1.0 test
+> node -e "require('fs').mkdirSync('results',{recursive:true})" && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=results/unit.xml "tests/unit/**/*.test.mjs"
+
+✔ results pass only with tests and no failures, errors or skips (1.297241ms)
+✔ the demo video must exist and be WebM (1.392816ms)
+✔ the real extension meets the store package rules (1.316974ms)
+✔ package rules catch what the store would reject (1.578836ms)
+✔ store images need the right sizes, and no transparency except the icon (0.682145ms)
+✔ a file page for audio gives its raw address, kind and type (1.019616ms)
+✔ video, upper-case extensions, raw links and relative links (0.179057ms)
+✔ branch names with slashes and encoded names keep their path (0.083634ms)
+✔ ignores anything that is not a media file in a GitHub repository (1.187813ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58.421466
+
+> repoplay@0.1.0 e2e
+> playwright test
+
+
+Running 7 tests using 1 worker
+
+  ✓  1 tests/e2e/repoplay.spec.mjs:22:1 › plays an audio file from a private repository on its file page (673ms)
+  ✓  2 tests/e2e/repoplay.spec.mjs:33:1 › says why when the file cannot be loaded (not signed in) (269ms)
+  ✓  3 tests/e2e/repoplay.spec.mjs:39:1 › adds a play button beside media links, and plays audio and video inline (602ms)
+  ✓  4 tests/e2e/repoplay.spec.mjs:59:1 › explains a missing file instead of failing silently (394ms)
+  ✓  5 tests/e2e/repoplay.spec.mjs:66:1 › works after GitHub swaps the page without reloading it (430ms)
+  ✓  6 tests/e2e/repoplay.spec.mjs:78:1 › talks to GitHub only (953ms)
+  ✓  7 tests/e2e/repoplay.spec.mjs:88:1 › control: GitHub's page rules block a plain player, which is why RepoPlay uses its own frame (266ms)
+
+  7 passed (4.0s)
+
+> repoplay@0.1.0 build
+> node scripts/build.mjs
+
+  adding: lib.js (deflated 53%)
+  adding: player.html (deflated 36%)
+  adding: content.js (deflated 59%)
+  adding: content.css (deflated 48%)
+  adding: manifest.json (deflated 48%)
+  adding: icons/ (stored 0%)
+  adding: icons/32.png (stored 0%)
+  adding: icons/16.png (stored 0%)
+  adding: icons/128.png (stored 0%)
+  adding: icons/48.png (stored 0%)
+  adding: player.css (deflated 39%)
+  adding: player.js (deflated 53%)
+built ./dist/repoplay-0.1.0.zip
+
+> repoplay@0.1.0 demo
+> node demo/record.mjs
+
+[0.0s] Signed out, a private file looks like it does not exist. RepoPlay adds nothing.
+[3.1s] Signed in, an audio file in a private repository gets a player above it.
+[7.5s] In a README, links to audio and video get a ▶ button.
+[10.5s] Press ▶ next to tone.wav: it plays right there.
+[14.2s] Press ▶ next to clip.webm: video plays right there.
+[18.4s] A file that is not there says so, instead of failing silently.
+[22.0s] Press ▶ again to close a player.
+[25.0s] End of demo. RepoPlay 0.1.0.
+saved demo-output/repoplay-demo.webm and demo-output/demo-steps.md
+
+> repoplay@0.1.0 store-assets
+> node store/make-assets.mjs
+
+store images for 0.1.0 in dist/store
+
+> repoplay@0.1.0 gate
+> node scripts/check-release.mjs --results results --demo demo-output --zip dist/repoplay-$npm_package_version.zip --store dist/store
+
+unit tests: 9 of 9 passed
+browser tests: 7 of 7 passed
+demo video: 0.9 MB
+package: 11 files, Chrome Web Store rules checked
+store images: sizes and formats checked
+release gate passed for 0.1.0
+exit 0
