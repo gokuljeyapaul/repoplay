@@ -1,7 +1,7 @@
 {
   "repo": "gokuljeyapaul/repoplay",
   "ref": "main",
-  "at": "2026-12-19T03:08:40.860Z",
+  "at": "2026-12-19T03:15:02.415Z",
   "ci": false,
   "results": [
     {
@@ -53,8 +53,9 @@
       "ok": true
     },
     {
-      "name": "file page: a player above an audio file",
-      "ok": true
+      "name": "file page: a player above an audio file, visible on screen",
+      "ok": true,
+      "note": "1264×66, between the file's header and its content"
     },
     {
       "name": "theme: the player takes GitHub's own colours",

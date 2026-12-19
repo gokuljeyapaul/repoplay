@@ -9,7 +9,7 @@ PASS plays showcase.mkv inline (MKV · 167 KB)
 PASS plays showcase.3gp inline (3GP · 82 KB)
 PASS plays a direct raw.githubusercontent.com link
 PASS samples page screenshot with players open
-PASS file page: a player above an audio file
+PASS file page: a player above an audio file, visible on screen (1264×66, between the file's header and its content)
 PASS theme: the player takes GitHub's own colours (not checked: GitHub's stylesheet did not load on this machine)
 PASS file page: a file with no extension is recognised from its first bytes (MP3 · 6 KB)
 13 of 13 live checks passed

@@ -52,7 +52,8 @@ async function ready(nth) {
 }
 const open = async (url) => {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await page.locator('#repos-sticky-header').waitFor({ timeout: 30000 });
+  // The header exists on every file page; with GitHub's stylesheet it stays hidden until you scroll.
+  await page.locator('#repos-sticky-header').waitFor({ state: 'attached', timeout: 30000 });
 };
 
 await check('samples page: a Play button beside each media link', async () => {
@@ -94,12 +95,24 @@ await check('samples page screenshot with players open', async () => {
   await page.screenshot({ path: join(OUT, 'samples-players.png') });
 });
 
-await check('file page: a player above an audio file', async () => {
+await check('file page: a player above an audio file, visible on screen', async () => {
   await open(`${BASE}/speech.mp3`);
   const f = await ready(0);
+  const frame = page.locator('iframe.repoplay-frame').first();
+  if (!(await frame.isVisible())) throw new Error('the player is in the page but not visible');
+  const box = await frame.boundingBox();
+  if (!box || box.height < 40 || box.width < 200) throw new Error(`the player is ${box ? `${box.width}×${box.height}` : 'not laid out'}`);
+  // Between the file's header bar (Raw, Copy, Download) and the file's content.
+  const place = await page.evaluate(() => {
+    const p = document.querySelector('.repoplay-page');
+    return { before: p.previousElementSibling && p.previousElementSibling.id, after: p.nextElementSibling && p.nextElementSibling.className };
+  });
+  if (place.before !== 'repos-sticky-header' || !/blobContent/.test(place.after || '')) throw new Error(`the player is between ${place.before} and ${place.after}`);
   await f.locator('#play').click();
   await page.waitForTimeout(400);
+  await page.evaluate(() => document.getElementById('repos-sticky-header').scrollIntoView({ block: 'start' }));
   await page.screenshot({ path: join(OUT, 'file-page.png') });
+  return `${Math.round(box.width)}×${Math.round(box.height)}, between the file's header and its content`;
 });
 
 await check('theme: the player takes GitHub\'s own colours', async () => {
