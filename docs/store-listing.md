@@ -6,7 +6,7 @@
 
 **Category:** Developer Tools
 
-**Description:**
+**Description:** (no lists of file formats or other keywords: the store rejected 1.0.0 for "excessive keywords" over a formats list)
 
 Listen to and watch media files in your GitHub repositories without downloading them.
 
@@ -17,7 +17,7 @@ Listen to and watch media files in your GitHub repositories without downloading 
 • Direct raw.githubusercontent.com links, Git LFS files, gists and release downloads play too; files with no extension are recognised from their first bytes.
 • Open a raw audio or video link in a tab and it plays in RepoPlay's player.
 • Big files start at once: they stream as they play.
-• Formats: mp3, wav, ogg, opus, flac, m4a, aac, mp4, webm, mkv, 3gp, mov and more, as far as Chrome can play them.
+• Plays the common audio and video formats that Chrome supports.
 
 Private by design: no server, no tracking, no storage, and access to GitHub's own hosts only. Files go straight from GitHub to your browser.
 
